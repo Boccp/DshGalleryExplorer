@@ -36,7 +36,7 @@ namespace DshGalleryExplorer
 
             Label lbl = new Label
             {
-                Text = "请输入新名称:",
+                Text = "新名称",
                 Location = new Point(16, 16),
                 AutoSize = true,
                 Font = new Font("Microsoft YaHei UI", 9.5f)

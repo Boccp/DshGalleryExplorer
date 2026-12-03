@@ -24,15 +24,15 @@ namespace DshGalleryExplorer
         {
             return new List<SidebarShortcutEntry>
             {
-                new SidebarShortcutEntry { Label = "🎨 画师素材库 (F:\\Openclow)", TargetPath = @"F:\Openclow\画师素材库" },
-                new SidebarShortcutEntry { Label = "📦 归档库 (" + _archiveRoot + ")", TargetPath = _archiveRoot },
-                new SidebarShortcutEntry { Label = "📁 DeepSeek H 工作区", TargetPath = @"F:\DeepSeek H" },
-                new SidebarShortcutEntry { Label = "💻 桌面 (Desktop)", TargetPath = Environment.GetFolderPath(Environment.SpecialFolder.Desktop) },
-                new SidebarShortcutEntry { Label = "💿 C:\\ 盘", TargetPath = @"C:\" },
-                new SidebarShortcutEntry { Label = "💿 D:\\ 盘", TargetPath = @"D:\" },
-                new SidebarShortcutEntry { Label = "💿 E:\\ 盘", TargetPath = @"E:\" },
-                new SidebarShortcutEntry { Label = "💿 F:\\ 盘", TargetPath = @"F:\" },
-                new SidebarShortcutEntry { Label = "💿 V:\\ 盘", TargetPath = @"V:\" }
+                new SidebarShortcutEntry { Label = "画师素材库 (F:\\Openclow)", TargetPath = @"F:\Openclow\画师素材库" },
+                new SidebarShortcutEntry { Label = "归档库 (" + _archiveRoot + ")", TargetPath = _archiveRoot },
+                new SidebarShortcutEntry { Label = "DeepSeek H 工作区", TargetPath = @"F:\DeepSeek H" },
+                new SidebarShortcutEntry { Label = "桌面", TargetPath = Environment.GetFolderPath(Environment.SpecialFolder.Desktop) },
+                new SidebarShortcutEntry { Label = "C:\\", TargetPath = @"C:\" },
+                new SidebarShortcutEntry { Label = "D:\\", TargetPath = @"D:\" },
+                new SidebarShortcutEntry { Label = "E:\\", TargetPath = @"E:\" },
+                new SidebarShortcutEntry { Label = "F:\\", TargetPath = @"F:\" },
+                new SidebarShortcutEntry { Label = "V:\\", TargetPath = @"V:\" }
             };
         }
 
@@ -100,11 +100,11 @@ namespace DshGalleryExplorer
                     _sidebarList.Items.Add(sc);
                 }
                 _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "──────────────", IsSeparator = true });
-                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "🔴 筛选：全部【红】标记", TagFilterKey = "red" });
-                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "🟠 筛选：全部【橙】标记", TagFilterKey = "orange" });
-                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "🟡 筛选：全部【黄】标记", TagFilterKey = "yellow" });
-                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "🟢 筛选：全部【绿】标记", TagFilterKey = "green" });
-                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "✨ 显示全部已标记项", TagFilterKey = "ALL" });
+                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "筛选：红标记", TagFilterKey = "red" });
+                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "筛选：橙标记", TagFilterKey = "orange" });
+                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "筛选：黄标记", TagFilterKey = "yellow" });
+                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "筛选：绿标记", TagFilterKey = "green" });
+                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "全部已标记项", TagFilterKey = "ALL" });
             }
             finally
             {
@@ -122,7 +122,7 @@ namespace DshGalleryExplorer
                 ForeColor = Color.White,
                 ShowImageMargin = false
             };
-            _sidebarContextMenu.Items.Add("➕ 将当前目录添加到快捷路径", null, (s, e) =>
+            _sidebarContextMenu.Items.Add("添加当前目录", null, (s, e) =>
             {
                 if (AddShortcutPathInternal(_currentDirectory))
                 {
@@ -130,12 +130,12 @@ namespace DshGalleryExplorer
                     RebuildSidebarItems();
                 }
             });
-            _sidebarContextMenu.Items.Add("📂 浏览选择文件夹添加到快捷路径...", null, (s, e) =>
+            _sidebarContextMenu.Items.Add("选择文件夹添加...", null, (s, e) =>
             {
                 using (FolderBrowserDialog fbd = new FolderBrowserDialog())
                 {
                     fbd.SelectedPath = _currentDirectory;
-                    fbd.Description = "选择要固定到左侧快捷路径栏的文件夹：";
+                    fbd.Description = "选择要添加到快捷路径的文件夹";
                     if (fbd.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(fbd.SelectedPath))
                     {
                         if (AddShortcutPathInternal(fbd.SelectedPath))
@@ -146,15 +146,15 @@ namespace DshGalleryExplorer
                     }
                 }
             });
-            _sidebarContextMenu.Items.Add("📦 自定义归档库路径 (Ctrl+T 目标)...", null, (s, e) => PromptCustomArchiveRoot());
+            _sidebarContextMenu.Items.Add("归档库路径...", null, (s, e) => PromptCustomArchiveRoot());
             _sidebarContextMenu.Items.Add(new ToolStripSeparator());
-            _sidebarContextMenu.Items.Add("✏️ 编辑此快捷路径 (名称与路径)...", null, (s, e) => EditSelectedSidebarShortcut());
-            _sidebarContextMenu.Items.Add("✏️ 仅重命名此快捷路径", null, (s, e) => RenameSelectedSidebarShortcut());
-            _sidebarContextMenu.Items.Add("⬆️ 上移此快捷路径", null, (s, e) => MoveSelectedSidebarShortcut(-1));
-            _sidebarContextMenu.Items.Add("⬇️ 下移此快捷路径", null, (s, e) => MoveSelectedSidebarShortcut(1));
-            _sidebarContextMenu.Items.Add("➖ 移除选中的快捷路径 (Delete)", null, (s, e) => RemoveSelectedSidebarShortcut());
+            _sidebarContextMenu.Items.Add("编辑快捷路径...", null, (s, e) => EditSelectedSidebarShortcut());
+            _sidebarContextMenu.Items.Add("重命名快捷路径", null, (s, e) => RenameSelectedSidebarShortcut());
+            _sidebarContextMenu.Items.Add("上移", null, (s, e) => MoveSelectedSidebarShortcut(-1));
+            _sidebarContextMenu.Items.Add("下移", null, (s, e) => MoveSelectedSidebarShortcut(1));
+            _sidebarContextMenu.Items.Add("移除 (Delete)", null, (s, e) => RemoveSelectedSidebarShortcut());
             _sidebarContextMenu.Items.Add(new ToolStripSeparator());
-            _sidebarContextMenu.Items.Add("🔄 恢复默认快捷路径列表", null, (s, e) =>
+            _sidebarContextMenu.Items.Add("恢复默认列表", null, (s, e) =>
             {
                 _customShortcuts.Clear();
                 _customShortcuts.AddRange(GetDefaultSidebarShortcuts());
@@ -174,12 +174,11 @@ namespace DshGalleryExplorer
             }
             string leaf = Path.GetFileName(full.TrimEnd('\\'));
             if (string.IsNullOrEmpty(leaf)) leaf = full;
-            string label = "📌 " + leaf;
-            _customShortcuts.Add(new SidebarShortcutEntry { Label = label, TargetPath = full });
+            _customShortcuts.Add(new SidebarShortcutEntry { Label = leaf, TargetPath = full });
             if (_grid != null)
             {
                 Point pt = _grid.PointToClient(System.Windows.Forms.Cursor.Position);
-                _grid.ShowInstantHud(pt, "📌 已添加快捷路径: " + leaf, full, Color.FromArgb(0, 153, 255));
+                _grid.ShowInstantHud(pt, "已添加快捷路径：" + leaf, full, Color.FromArgb(0, 153, 255));
             }
             return true;
         }
@@ -199,7 +198,7 @@ namespace DshGalleryExplorer
             else if (_grid != null)
             {
                 Point pt = _grid.PointToClient(System.Windows.Forms.Cursor.Position);
-                _grid.ShowInstantHud(pt, "ℹ️ 该路径已在左侧快捷列表中", target ?? "", Color.FromArgb(100, 140, 200));
+                _grid.ShowInstantHud(pt, "该路径已在列表中", target ?? "", Color.FromArgb(100, 140, 200));
             }
         }
 
@@ -212,7 +211,7 @@ namespace DshGalleryExplorer
                 if (_grid != null)
                 {
                     Point pt = _grid.PointToClient(System.Windows.Forms.Cursor.Position);
-                    _grid.ShowInstantHud(pt, "ℹ️ 请先在左侧点击选中一条快捷路径再移除", "标签筛选固定项不可移除", Color.FromArgb(200, 120, 40));
+                    _grid.ShowInstantHud(pt, "请先选择一条快捷路径", "筛选固定项不可移除", Color.FromArgb(200, 120, 40));
                 }
                 return;
             }
@@ -222,7 +221,7 @@ namespace DshGalleryExplorer
             if (_grid != null)
             {
                 Point pt = _grid.PointToClient(System.Windows.Forms.Cursor.Position);
-                _grid.ShowInstantHud(pt, "➖ 已移除快捷路径", sel.Label, Color.FromArgb(220, 80, 60));
+                _grid.ShowInstantHud(pt, "已移除快捷路径", sel.Label, Color.FromArgb(220, 80, 60));
             }
         }
 
@@ -237,7 +236,7 @@ namespace DshGalleryExplorer
             {
                 if (dlg.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(dlg.EditedPath))
                 {
-                    sel.Label = !string.IsNullOrEmpty(dlg.EditedLabel) ? dlg.EditedLabel : ("📌 " + Path.GetFileName(dlg.EditedPath.TrimEnd('\\', '/')));
+                    sel.Label = !string.IsNullOrEmpty(dlg.EditedLabel) ? dlg.EditedLabel : Path.GetFileName(dlg.EditedPath.TrimEnd('\\', '/'));
                     sel.TargetPath = dlg.EditedPath.Trim();
                     if (isArchiveShortcut)
                     {

@@ -101,7 +101,7 @@ namespace DshGalleryExplorer
                 Point pt = _grid.PointToClient(Cursor.Position);
                 _grid.ShowInstantHud(
                     pt,
-                    newRemember ? "📌 已开启记忆此文件夹排序" : "ℹ️ 已关闭记忆此文件夹排序",
+                    newRemember ? "已开启记忆此文件夹排序" : "已关闭记忆此文件夹排序",
                     _currentDirectory,
                     newRemember ? Color.FromArgb(40, 180, 100) : Color.FromArgb(200, 120, 40));
             }
@@ -393,8 +393,8 @@ namespace DshGalleryExplorer
                 else if (_sortField == SortField.Size) fieldLabel = "大小";
                 else if (_sortField == SortField.Tag) fieldLabel = "标签";
 
-                if (_btnSortMode != null) _btnSortMode.Text = "⇅ 排序: " + fieldLabel;
-                if (_btnSortDir != null) _btnSortDir.Text = _sortDescending ? "↓ 降序" : "↑ 升序";
+                if (_btnSortMode != null) _btnSortMode.Text = "排序: " + fieldLabel;
+                if (_btnSortDir != null) _btnSortDir.Text = _sortDescending ? "降序" : "升序";
 
                 if (_miRememberCurrentFolderSort != null) _miRememberCurrentFolderSort.Checked = IsCurrentFolderSortRemembered();
                 if (_miAutoSyncSystemSort != null) _miAutoSyncSystemSort.Checked = _autoSyncSystemFolderSort;

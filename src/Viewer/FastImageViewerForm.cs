@@ -80,7 +80,7 @@ namespace DshGalleryExplorer
 
         public FastImageViewerForm(string currentImagePath, List<string> orderedImagePaths = null)
         {
-            Text = Path.GetFileName(currentImagePath) + " — 按 ~ 键截图，Left/Right 翻页，Esc 或双击退出";
+            Text = Path.GetFileName(currentImagePath);
             Rectangle wa = Screen.PrimaryScreen.WorkingArea;
             Size = new Size((int)(wa.Width * 0.88), (int)(wa.Height * 0.90));
             StartPosition = FormStartPosition.CenterScreen;
@@ -198,7 +198,7 @@ namespace DshGalleryExplorer
             _currentBitmap = bmp;
             _isShotFlipped = false;
             if (old != null) old.Dispose();
-            Text = string.Format("[{0}/{1}] {2}  (按 ~ 键截图，←/→ 键或滚轮翻页，Esc 或双击关闭)", _currentIndex + 1, _imageList.Count, Path.GetFileName(p));
+            Text = string.Format("[{0}/{1}] {2}", _currentIndex + 1, _imageList.Count, Path.GetFileName(p));
             Invalidate();
         }
 

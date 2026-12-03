@@ -49,20 +49,20 @@ namespace DshGalleryExplorer
 
         private void UpdateArchiveRootUI()
         {
-            if (_btnArchiveConfig != null) _btnArchiveConfig.Text = "📦 归档库: " + _archiveRoot;
+            if (_btnArchiveConfig != null) _btnArchiveConfig.Text = "归档库: " + _archiveRoot;
             if (_legendLabel != null)
             {
-                _legendLabel.Text = "Ctrl+Q/W/E/R [红/橙/黄/绿]  |  Ctrl+T [归档 " + _archiveRoot + "]  |  长按左键 [框选/拖拽]  |  右键 [菜单/排序]";
+                _legendLabel.Text = "Ctrl+Q/W/E/R 红/橙/黄/绿标记  ·  Ctrl+T 归档 (" + _archiveRoot + ")";
             }
             if (_miArchiveToggle != null)
             {
-                _miArchiveToggle.Text = "📦 移入 / 复原 " + _archiveRoot + " (Ctrl+T)";
+                _miArchiveToggle.Text = "移入 / 复原 " + _archiveRoot + " (Ctrl+T)";
             }
         }
 
         private void PromptCustomArchiveRoot()
         {
-            using (PathEditorDialog dlg = new PathEditorDialog("自定义归档库路径 (Ctrl+T 归档目标目录)", "", _archiveRoot, false))
+            using (PathEditorDialog dlg = new PathEditorDialog("归档库路径", "", _archiveRoot, false))
             {
                 if (dlg.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(dlg.EditedPath))
                 {
@@ -89,7 +89,7 @@ namespace DshGalleryExplorer
                                 (sc.Label != null && sc.Label.IndexOf("归档库", StringComparison.OrdinalIgnoreCase) >= 0))
                             {
                                 sc.TargetPath = _archiveRoot;
-                                sc.Label = "📦 归档库 (" + _archiveRoot + ")";
+                                sc.Label = "归档库 (" + _archiveRoot + ")";
                                 updatedShortcut = true;
                             }
                         }
@@ -98,7 +98,7 @@ namespace DshGalleryExplorer
                     {
                         _customShortcuts.Insert(Math.Min(1, _customShortcuts.Count), new SidebarShortcutEntry
                         {
-                            Label = "📦 归档库 (" + _archiveRoot + ")",
+                            Label = "归档库 (" + _archiveRoot + ")",
                             TargetPath = _archiveRoot
                         });
                     }
@@ -109,7 +109,7 @@ namespace DshGalleryExplorer
                     if (_grid != null)
                     {
                         Point pt = _grid.PointToClient(Cursor.Position);
-                        _grid.ShowInstantHud(pt, "📦 归档库路径已更新", _archiveRoot, Color.FromArgb(0, 153, 188));
+                        _grid.ShowInstantHud(pt, "归档库路径已更新", _archiveRoot, Color.FromArgb(0, 153, 188));
                     }
                 }
             }
@@ -166,8 +166,8 @@ namespace DshGalleryExplorer
             {
                 _grid.RemoveItems(removedItems);
                 string title = isRestore
-                    ? string.Format("↩️ 已复原 {0} 项至原位置", removedItems.Count)
-                    : string.Format("📦 已移入 {0} ({1} 项)", _archiveRoot, removedItems.Count);
+                    ? string.Format("已复原 {0} 项到原位置", removedItems.Count)
+                    : string.Format("已移入 {0}（{1} 项）", _archiveRoot, removedItems.Count);
                 _grid.ShowInstantHud(cursorClient, title, lastDest, Color.FromArgb(0, 153, 188));
             }
         }

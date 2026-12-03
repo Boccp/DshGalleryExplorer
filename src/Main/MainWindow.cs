@@ -105,7 +105,7 @@ namespace DshGalleryExplorer
             {
                 dpiScale = g.DpiX / 96.0f;
             }
-            Text = "DSH 画师素材库与归档文件管理器 (4K 高分屏原生超清版)";
+            Text = "DSH 素材库管理器";
             Rectangle workArea = Screen.PrimaryScreen.WorkingArea;
             Size = new Size(Math.Min(workArea.Width - 60, (int)(1640 * dpiScale)), Math.Min(workArea.Height - 60, (int)(980 * dpiScale)));
             StartPosition = FormStartPosition.CenterScreen;

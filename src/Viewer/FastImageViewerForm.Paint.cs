@@ -235,7 +235,7 @@ namespace DshGalleryExplorer
                 g.FillRectangle(_overlayDarkBg, _savedPreviewCardBounds);
                 g.DrawRectangle(_cyanBorderPen, _savedPreviewCardBounds);
                 g.DrawImage(_savedPreviewThumb, cardX + 8, cardY + 7, 92, 52);
-                g.DrawString("✔ 已自动保存截图（点击在文件夹中定位）", _cardTitleFont, _cyanTextBrush, cardX + 108, cardY + 8);
+                g.DrawString("已保存截图（点击在文件夹中显示）", _cardTitleFont, _cyanTextBrush, cardX + 108, cardY + 8);
                 g.DrawString(_savedPreviewFileName, _cardSubFont, Brushes.White, new RectangleF(cardX + 108, cardY + 28, cardW - 116, 18), _ellipsisNoWrap);
                 g.DrawString(_savedPreviewFullPath, _cardSubFont, _grayTextBrush, new RectangleF(cardX + 108, cardY + 45, cardW - 116, 18), _ellipsisNoWrap);
             }

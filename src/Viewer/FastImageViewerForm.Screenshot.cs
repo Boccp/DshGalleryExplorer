@@ -32,7 +32,7 @@ namespace DshGalleryExplorer
 
             Label titleLbl = new Label
             {
-                Text = "📷 默认截图保存位置：",
+                Text = "保存目录",
                 ForeColor = Color.FromArgb(0, 229, 255),
                 Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold),
                 AutoSize = true,
@@ -49,18 +49,18 @@ namespace DshGalleryExplorer
                 Font = new Font("Microsoft YaHei UI", 9f, FontStyle.Regular),
                 AutoEllipsis = true,
                 TextAlign = ContentAlignment.MiddleLeft,
-                Location = new Point(168, 8),
-                Size = new Size(340, 26)
+                Location = new Point(88, 8),
+                Size = new Size(360, 26)
             };
             _topSaveBarPanel.Controls.Add(_saveLocationLabel);
 
             Label tipLbl = new Label
             {
-                Text = "[~截图模式] 左键拖拽或双击两点定框  |  按 [Tab] 水平翻转  |  按 [R] 恢复上次框  |  再按 [~] 保存  |  右键/Esc 回退",
+                Text = "拖拽或双点定框  ·  Tab 水平镜像  ·  R 上次选框  ·  ~ 保存  ·  右键上一步",
                 ForeColor = Color.FromArgb(190, 225, 240),
                 Font = new Font("Microsoft YaHei UI", 9f, FontStyle.Regular),
                 AutoSize = true,
-                Location = new Point(520, 12)
+                Location = new Point(464, 12)
             };
             _topSaveBarPanel.Controls.Add(tipLbl);
 
@@ -242,7 +242,6 @@ namespace DshGalleryExplorer
             _topSaveBarPanel.Visible = true;
             _currentMousePt = PointToClient(Cursor.Position);
             Cursor = Cursors.Cross;
-            ShowToast("已进入截图模式：左键拖拽或单击两点框选，按 R 恢复上次选框，再按 ~ 保存（无选框则保存全图）");
             Invalidate();
         }
 
@@ -301,7 +300,7 @@ namespace DshGalleryExplorer
                 }
             }
 
-            ShowToast(_isShotFlipped ? "↔ 已水平翻转画面（保存截图同步翻转，再按 Tab 还原）" : "↔ 已还原原始画面方向");
+            ShowToast(_isShotFlipped ? "已开启水平镜像" : "已关闭水平镜像");
             Invalidate();
         }
 
@@ -376,7 +375,6 @@ namespace DshGalleryExplorer
             _hasActiveSelection = true;
             _currentSelectionRect = restored;
             UpdateCursorForZone(HitTestSelectionZone(_currentMousePt));
-            ShowToast("已恢复上次裁剪框范围（可拖动边框/内部微调，按 ~ 确认裁剪保存）");
             Invalidate();
         }
 
@@ -452,13 +450,13 @@ namespace DshGalleryExplorer
                     _savedPreviewUntil = DateTime.UtcNow.AddSeconds(4.0);
                 }
 
-                ShowToast(string.Format("✔ 已保存截图 ({0}×{1}): {2}", cropPx.Width, cropPx.Height, fileName));
+                ShowToast(string.Format("已保存 {0} ({1}×{2})", fileName, cropPx.Width, cropPx.Height));
                 if (!_uiOverlayTimer.Enabled) _uiOverlayTimer.Start();
                 Invalidate();
             }
             catch (Exception ex)
             {
-                ShowToast("截图保存失败: " + ex.Message);
+                ShowToast("保存失败：" + ex.Message);
             }
         }
 
@@ -550,11 +548,9 @@ namespace DshGalleryExplorer
             if (_cropMode != CropSelectionMode.None || _hasActiveSelection)
             {
                 CancelCurrentSelection();
-                ShowToast("已清除当前裁剪选框（再按右键或 Esc 退出截图模式）");
                 return;
             }
             ExitScreenshotMode();
-            ShowToast("已退出截图模式");
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -605,7 +601,6 @@ namespace DshGalleryExplorer
                 {
                     _currentSelectionRect = ClampRectToBounds(new RectangleF(left, top, width, height), imgRect);
                     _hasActiveSelection = true;
-                    ShowToast("裁剪框已落地：可拖动边框微调，或按 ~ 键确认裁剪保存");
                 }
                 else
                 {
@@ -730,7 +725,6 @@ namespace DshGalleryExplorer
                     if (_currentSelectionRect.Width >= 4f && _currentSelectionRect.Height >= 4f)
                     {
                         _hasActiveSelection = true;
-                        ShowToast("裁剪框已就绪：可拖动边框微调，按 ~ 键保存截图");
                     }
                     else
                     {

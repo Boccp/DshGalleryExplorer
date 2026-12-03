@@ -37,7 +37,7 @@ namespace DshGalleryExplorer
             _clipboardIsCut = isCut;
 
             Point pt = _grid.PointToClient(Cursor.Position);
-            _grid.ShowInstantHud(pt, isCut ? "✂️ 已剪切 " + sel.Count + " 项" : "📋 已复制 " + sel.Count + " 项", "可按 Ctrl+V 粘贴", Color.FromArgb(0, 120, 212));
+            _grid.ShowInstantHud(pt, isCut ? "已剪切 " + sel.Count + " 项" : "已复制 " + sel.Count + " 项", "", Color.FromArgb(0, 120, 212));
         }
 
         private void CopySelectedPathsToClipboard()
@@ -52,7 +52,7 @@ namespace DshGalleryExplorer
             }
             Clipboard.SetText(sb.ToString());
             Point pt = _grid.PointToClient(Cursor.Position);
-            _grid.ShowInstantHud(pt, "🔗 已复制 " + sel.Count + " 个路径", sel[0].FullPath, Color.FromArgb(0, 120, 212));
+            _grid.ShowInstantHud(pt, "已复制 " + sel.Count + " 个路径", sel[0].FullPath, Color.FromArgb(0, 120, 212));
         }
 
         private void PasteFromClipboardToCurrentDirectory()
@@ -106,7 +106,7 @@ namespace DshGalleryExplorer
             {
                 RefreshCurrentDirectory(_grid.ScrollOffset, null);
                 Point pt = _grid.PointToClient(Cursor.Position);
-                _grid.ShowInstantHud(pt, (isCopy ? "📥 已复制 " : "📂 已移动 ") + movedCount + " 项", "目标: " + Path.GetFileName(targetFolder), Color.FromArgb(40, 180, 100));
+                _grid.ShowInstantHud(pt, (isCopy ? "已复制 " : "已移动 ") + movedCount + " 项", Path.GetFileName(targetFolder), Color.FromArgb(40, 180, 100));
             }
         }
 
@@ -189,8 +189,8 @@ namespace DshGalleryExplorer
             if (sel.Count == 0) return;
 
             string msg = sel.Count == 1
-                ? "确定要删除 \"" + sel[0].Name + "\" 吗？\n(提示：如果只是想归档保存，请取消并按 Ctrl + T + 左键)"
-                : string.Format("确定要删除选中的 {0} 个项目吗？\n(提示：如果只是想归档保存，请取消并按 Ctrl + T + 左键)", sel.Count);
+                ? "确定永久删除 \"" + sel[0].Name + "\" 吗？"
+                : string.Format("确定永久删除选中的 {0} 项吗？", sel.Count);
 
             if (MessageBox.Show(this, msg, "确认删除", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;

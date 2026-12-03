@@ -65,7 +65,7 @@ namespace DshGalleryExplorer
         private void ShowTaggedItemsView(TagSpec filterSpec)
         {
             _activeTagFilter = filterSpec != null ? filterSpec.Name : "ALL";
-            _addressBox.Text = filterSpec != null ? "【标签筛选：" + filterSpec.Name + "】" : "【全部已标记文件与文件夹】";
+            _addressBox.Text = filterSpec != null ? "筛选：" + filterSpec.Name + "标记" : "全部已标记项";
 
             List<EntryItem> results = new List<EntryItem>();
             lock (_ledgerLock)
@@ -145,8 +145,8 @@ namespace DshGalleryExplorer
             }
 
             string title = shouldAdd
-                ? string.Format("＋ 已标记【{0}】({1} 项)", spec.Name, items.Count)
-                : string.Format("－ 已取消【{0}】标记 ({1} 项)", spec.Name, items.Count);
+                ? string.Format("已标记：{0}（{1} 项）", spec.Name, items.Count)
+                : string.Format("已取消{0}标记（{1} 项）", spec.Name, items.Count);
             string sub = items.Count == 1 ? items[0].Name : (items[0].Name + " 等 " + items.Count + " 项");
             _grid.ShowInstantHud(cursorClient, title, sub, spec.Color);
             OnSelectionChanged();

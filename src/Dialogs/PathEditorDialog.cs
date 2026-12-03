@@ -41,7 +41,7 @@ namespace DshGalleryExplorer
             {
                 Label lblName = new Label
                 {
-                    Text = "显示名称:",
+                    Text = "名称",
                     Location = new Point(16, y),
                     AutoSize = true,
                     Font = new Font("Microsoft YaHei UI", 9.5f)
@@ -63,7 +63,7 @@ namespace DshGalleryExplorer
 
             Label lblPath = new Label
             {
-                Text = "目标文件夹路径 (可直接粘贴或点击右侧浏览):",
+                Text = "文件夹路径",
                 Location = new Point(16, y),
                 AutoSize = true,
                 Font = new Font("Microsoft YaHei UI", 9.5f)
@@ -81,7 +81,7 @@ namespace DshGalleryExplorer
 
             Button btnBrowse = new Button
             {
-                Text = "📂 浏览...",
+                Text = "浏览...",
                 Location = new Point(442, y + 22),
                 Size = new Size(84, 28),
                 FlatStyle = FlatStyle.Flat,
