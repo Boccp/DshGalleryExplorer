@@ -71,10 +71,12 @@ namespace DshGalleryExplorer
         private ToolStripMenuItem _miSortByCreated;
         private ToolStripMenuItem _miSortByModified;
         private ToolStripMenuItem _miSortBySize;
+        private ToolStripMenuItem _miSortByClarity;
         private ToolStripMenuItem _miSortByTag;
         private ToolStripMenuItem _miSortAsc;
         private ToolStripMenuItem _miSortDesc;
         private ToolStripMenuItem _miSortFoldersFirst;
+        private int _claritySortGeneration = 0;
 
         private string _currentDirectory = @"F:\Openclow\画师素材库";
         private string _activeTagFilter = null;

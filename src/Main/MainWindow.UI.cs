@@ -65,14 +65,14 @@ namespace DshGalleryExplorer
                 }
             };
 
-            _btnSortMode = CreateNavButton("排序: 名称", S(112), S(38), (sender, e) => CycleSortField());
+            _btnSortMode = CreateNavButton("排序: 名称", S(134), S(38), (sender, e) => CycleSortField());
             _btnSortMode.Location = new Point(S(730), S(10));
 
             _btnSortDir = CreateNavButton("升序", S(68), S(38), (sender, e) => ToggleSortDirection());
-            _btnSortDir.Location = new Point(S(848), S(10));
+            _btnSortDir.Location = new Point(S(870), S(10));
 
             _btnArchiveConfig = CreateNavButton("归档库: " + _archiveRoot, S(172), S(38), (sender, e) => PromptCustomArchiveRoot());
-            _btnArchiveConfig.Location = new Point(S(922), S(10));
+            _btnArchiveConfig.Location = new Point(S(944), S(10));
 
             _legendLabel = new Label
             {
@@ -80,7 +80,7 @@ namespace DshGalleryExplorer
                 AutoSize = true,
                 Font = new Font("Microsoft YaHei UI", 9.0f),
                 ForeColor = Color.FromArgb(180, 190, 208),
-                Location = new Point(S(1106), S(18))
+                Location = new Point(S(1126), S(18))
             };
 
             topBar.Controls.AddRange(new Control[] { btnBack, btnForward, btnUp, btnRefresh, _addressBox, _btnSortMode, _btnSortDir, _btnArchiveConfig, _legendLabel });
@@ -310,6 +310,8 @@ namespace DshGalleryExplorer
             {
                 try
                 {
+                    Interlocked.Increment(ref _claritySortGeneration);
+                    ImageClarityAnalyzer.FlushCacheToDiskIfDirty();
                     HideVideoHoverPreview();
                     if (_videoHoverPopup != null) { _videoHoverPopup.Close(); _videoHoverPopup = null; }
                 }
@@ -379,8 +381,9 @@ namespace DshGalleryExplorer
             _miSortByCreated = new ToolStripMenuItem("创建时间", null, (s, e) => { if (!_isUpdatingSortUi) ApplySort(SortField.CreatedTime, _sortDescending, true); });
             _miSortByModified = new ToolStripMenuItem("修改时间", null, (s, e) => { if (!_isUpdatingSortUi) ApplySort(SortField.ModifiedTime, _sortDescending, true); });
             _miSortBySize = new ToolStripMenuItem("大小", null, (s, e) => { if (!_isUpdatingSortUi) ApplySort(SortField.Size, _sortDescending, true); });
+            _miSortByClarity = new ToolStripMenuItem("等效分辨率", null, (s, e) => { if (!_isUpdatingSortUi) ApplySort(SortField.EffectiveResolution, _sortDescending, true); });
             _miSortByTag = new ToolStripMenuItem("标签颜色", null, (s, e) => { if (!_isUpdatingSortUi) ApplySort(SortField.Tag, _sortDescending, true); });
-            sortMenu.DropDownItems.AddRange(new ToolStripItem[] { _miSortByName, _miSortByCreated, _miSortByModified, _miSortBySize, _miSortByTag });
+            sortMenu.DropDownItems.AddRange(new ToolStripItem[] { _miSortByName, _miSortByCreated, _miSortByModified, _miSortBySize, _miSortByClarity, _miSortByTag });
 
             sortMenu.DropDownItems.Add(new ToolStripSeparator());
             _miSortAsc = new ToolStripMenuItem("升序", null, (s, e) => { if (!_isUpdatingSortUi) ApplySort(_sortField, false, true); });
@@ -470,11 +473,49 @@ namespace DshGalleryExplorer
             else if (sel.Count == 1)
             {
                 EntryItem item = sel[0];
+                if (!item.IsFolder && !item.Clarity.HasClarity && ImageClarityAnalyzer.IsSupportedImagePath(item.FullPath))
+                {
+                    ImageClarityInfo cached;
+                    if (ImageClarityAnalyzer.TryGetCached(item.FullPath, item.SizeBytes, item.ModifiedAt.Ticks, out cached))
+                    {
+                        item.Clarity = cached;
+                    }
+                    else
+                    {
+                        string targetPath = item.FullPath;
+                        ThreadPool.QueueUserWorkItem(_ =>
+                        {
+                            ImageClarityInfo computed = ImageClarityAnalyzer.GetOrCompute(targetPath);
+                            if (!computed.HasClarity) return;
+                            try
+                            {
+                                if (!IsDisposed && IsHandleCreated)
+                                {
+                                    BeginInvoke(new Action(() =>
+                                    {
+                                        item.Clarity = computed;
+                                        if (_grid != null && _grid.ShowClarityBadge) _grid.Invalidate();
+                                        List<EntryItem> curSel = _grid != null ? _grid.SelectedItems : null;
+                                        if (curSel != null && curSel.Count == 1 && ReferenceEquals(curSel[0], item))
+                                        {
+                                            OnSelectionChanged();
+                                        }
+                                    }));
+                                }
+                            }
+                            catch { }
+                        });
+                    }
+                }
+
                 List<TagSpec> specs = ResolveTagSpecs(item.TagUids);
                 string tagStr = specs.Count > 0
                     ? "  ·  标记：" + string.Join("、", specs.ConvertAll(s => s.Name).ToArray())
                     : "";
-                _statusLabel.Text = string.Format("已选 1 项：{0}{1}  ·  共 {2} 项", item.Name, tagStr, _grid.Items.Count);
+                string clarityStr = (!item.IsFolder && item.Clarity.HasClarity)
+                    ? "  ·  " + item.Clarity.FormatStatusDetail()
+                    : "";
+                _statusLabel.Text = string.Format("已选 1 项：{0}{1}{2}  ·  共 {3} 项", item.Name, clarityStr, tagStr, _grid.Items.Count);
             }
             else
             {

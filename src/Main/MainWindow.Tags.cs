@@ -64,10 +64,20 @@ namespace DshGalleryExplorer
 
         private void ShowTaggedItemsView(TagSpec filterSpec)
         {
+            int gen = Interlocked.Increment(ref _claritySortGeneration);
+            if (_grid != null) _grid.ShowClarityBadge = (_sortField == SortField.EffectiveResolution);
+
             _activeTagFilter = filterSpec != null ? filterSpec.Name : "ALL";
             _addressBox.Text = filterSpec != null ? "筛选：" + filterSpec.Name + "标记" : "全部已标记项";
 
+            if (_sortField == SortField.EffectiveResolution)
+            {
+                ImageClarityAnalyzer.EnsureCacheLoaded();
+            }
+
             List<EntryItem> results = new List<EntryItem>();
+            List<EntryItem> syncClarityCandidates = _sortField == SortField.EffectiveResolution ? new List<EntryItem>() : null;
+
             lock (_ledgerLock)
             {
                 foreach (var kv in _ledgerMap)
@@ -81,19 +91,71 @@ namespace DshGalleryExplorer
                     bool isFile = !isDir && File.Exists(path);
                     if (!isDir && !isFile) continue;
 
+                    long sizeBytes = 0L;
+                    DateTime ctime = DateTime.MinValue;
+                    DateTime mtime = DateTime.MinValue;
+                    ImageClarityInfo clarity = default(ImageClarityInfo);
+
+                    if (isFile)
+                    {
+                        try
+                        {
+                            FileInfo fi = new FileInfo(path);
+                            sizeBytes = fi.Length;
+                            ctime = fi.CreationTimeUtc;
+                            mtime = fi.LastWriteTimeUtc;
+                            if (_sortField == SortField.EffectiveResolution && ImageClarityAnalyzer.IsSupportedImagePath(path))
+                            {
+                                ImageClarityAnalyzer.TryGetCached(path, sizeBytes, mtime.Ticks, out clarity);
+                            }
+                        }
+                        catch { }
+                    }
+                    else
+                    {
+                        try
+                        {
+                            DirectoryInfo di = new DirectoryInfo(path);
+                            ctime = di.CreationTimeUtc;
+                            mtime = di.LastWriteTimeUtc;
+                        }
+                        catch { }
+                    }
+
                     EntryItem item = new EntryItem
                     {
                         FullPath = path,
                         Name = Path.GetFileName(path),
                         IsFolder = isDir,
+                        SizeBytes = sizeBytes,
+                        CreatedAt = ctime,
+                        ModifiedAt = mtime,
                         TagUids = new List<string>(uids),
-                        CoverImagePath = isDir ? null : path
+                        CoverImagePath = isDir ? null : path,
+                        Clarity = clarity
                     };
                     results.Add(item);
+
+                    if (isFile && _sortField == SortField.EffectiveResolution && ImageClarityAnalyzer.IsSupportedImagePath(path) && !clarity.HasClarity)
+                    {
+                        syncClarityCandidates.Add(item);
+                    }
                 }
             }
+
+            if (syncClarityCandidates != null && syncClarityCandidates.Count > 0 && syncClarityCandidates.Count <= 24 && results.Count <= 64)
+            {
+                ComputeClarityBatchWithBudget(syncClarityCandidates, 1200);
+                ImageClarityAnalyzer.FlushCacheToDiskIfDirty();
+            }
+            results.Sort((a, b) => CompareEntries(a, b, _sortField, _sortDescending, _sortFoldersFirst));
+
             _grid.SetItems(results);
             _statusLabel.Text = string.Format("筛选视图：共 {0} 个已标记项", results.Count);
+            if (_sortField == SortField.EffectiveResolution)
+            {
+                StartBackgroundClaritySortIfNeeded(results, gen);
+            }
         }
 
         private void OnHotkeyActionTriggered(List<EntryItem> items, int vk)

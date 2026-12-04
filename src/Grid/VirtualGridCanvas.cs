@@ -39,6 +39,20 @@ namespace DshGalleryExplorer
         private int _scrollOffset = 0;
         private int _totalContentHeight = 0;
         private int _columnsCount = 1;
+        private bool _showClarityBadge = false;
+
+        public bool ShowClarityBadge
+        {
+            get { return _showClarityBadge; }
+            set
+            {
+                if (_showClarityBadge != value)
+                {
+                    _showClarityBadge = value;
+                    Invalidate();
+                }
+            }
+        }
 
         // Scrollbar drag state
         private bool _isDraggingScrollbar = false;
@@ -82,6 +96,7 @@ namespace DshGalleryExplorer
             {
                 _scrollOffset = value;
                 ClampScroll();
+                MaybeScheduleScrollPreload();
                 Invalidate();
             }
         }
@@ -224,8 +239,25 @@ namespace DshGalleryExplorer
             Invalidate();
             if (SelectionChanged != null) SelectionChanged();
 
-            // Eagerly preload ALL items in the current directory across 8 background workers so scrolling down has 0 lag!
+            TrimThumbnailCacheIfNeeded(_items);
             StartEagerDirectoryPreload(_items);
+        }
+
+        public void ReSortInPlace(Comparison<EntryItem> comparison)
+        {
+            if (_items == null || _items.Count <= 1 || comparison == null) return;
+            EntryItem prevFocused = FocusedItem;
+            EntryItem prevAnchor = (_anchorIndex >= 0 && _anchorIndex < _items.Count) ? _items[_anchorIndex] : null;
+
+            _items.Sort(comparison);
+
+            _focusedIndex = prevFocused != null ? _items.IndexOf(prevFocused) : -1;
+            _anchorIndex = prevAnchor != null ? _items.IndexOf(prevAnchor) : _focusedIndex;
+            _hoverIndex = -1;
+            _dropTargetFolderIndex = -1;
+
+            RecalculateLayout();
+            Invalidate();
         }
 
         public void SelectAll()

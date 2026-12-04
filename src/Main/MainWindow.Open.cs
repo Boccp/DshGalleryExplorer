@@ -64,7 +64,7 @@ namespace DshGalleryExplorer
                             string sortSpec = "prop:" + (_sortDescending ? "-" : "") + sortProp + ";";
 
                             string playlistFile = null;
-                            if ((_sortField == SortField.Tag || !string.IsNullOrEmpty(_activeTagFilter)) && _grid != null && _grid.Items != null)
+                            if ((_sortField == SortField.Tag || _sortField == SortField.EffectiveResolution || !string.IsNullOrEmpty(_activeTagFilter)) && _grid != null && _grid.Items != null)
                             {
                                 try
                                 {

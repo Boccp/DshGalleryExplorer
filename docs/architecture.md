@@ -7,7 +7,7 @@
 ```text
 DshGalleryExplorer/
 ├── build.ps1                          # 一键编译 + --self-test-sort 自动化自检脚本（%TEMP% 隔离运行）
-├── version.txt                        # 语义化版本号 (2.0.3)
+├── version.txt                        # 语义化版本号 (2.0.5)
 ├── tools/
 │   └── RepoSync.ps1                   # 双仓库编译自检、本机部署、代理探测与 GitHub Release 同步脚本
 ├── python/                            # Python 侧 NTFS :files 标签读写 SDK 与纯净度治理工具
@@ -22,7 +22,8 @@ DshGalleryExplorer/
 └── src/
     ├── Program.cs                     # 入口：Per-Monitor V2 DPI、CLI 分发 (--self-test-sort / --bench / --verbose)
     ├── Core/
-    │   └── AppPaths.cs                # 集中路径与外部工具解析（支持 config.ini 与环境变量覆盖）
+    │   ├── AppPaths.cs                # 集中路径与外部工具解析（支持 config.ini 与环境变量覆盖）
+    │   └── ImageClarityAnalyzer.cs    # 1:1 像素多尺度等效分辨率评估（抗插值放大、噪底抑制、8×8 块伪影钳制）与缓存
     ├── Diagnostics/
     │   ├── Log.cs                     # 无锁异步滚动日志（7 天自动保留、重复异常抑制）
     │   └── Perf.cs                    # 零开销高精度计时聚合器（count / avg / p50 / p95 / max）

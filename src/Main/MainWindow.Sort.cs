@@ -20,7 +20,7 @@ namespace DshGalleryExplorer
 {
     internal sealed partial class MainWindow
     {
-        public enum SortField { Name, CreatedTime, ModifiedTime, Size, Tag }
+        public enum SortField { Name, CreatedTime, ModifiedTime, Size, EffectiveResolution, Tag }
 
         internal sealed class FolderSortSetting
         {
@@ -370,7 +370,8 @@ namespace DshGalleryExplorer
             if (_sortField == SortField.Name) next = SortField.CreatedTime;
             else if (_sortField == SortField.CreatedTime) next = SortField.ModifiedTime;
             else if (_sortField == SortField.ModifiedTime) next = SortField.Size;
-            else if (_sortField == SortField.Size) next = SortField.Tag;
+            else if (_sortField == SortField.Size) next = SortField.EffectiveResolution;
+            else if (_sortField == SortField.EffectiveResolution) next = SortField.Tag;
             else next = SortField.Name;
             ApplySort(next, _sortDescending, true);
         }
@@ -391,10 +392,12 @@ namespace DshGalleryExplorer
                 if (_sortField == SortField.CreatedTime) fieldLabel = "创建时间";
                 else if (_sortField == SortField.ModifiedTime) fieldLabel = "修改时间";
                 else if (_sortField == SortField.Size) fieldLabel = "大小";
+                else if (_sortField == SortField.EffectiveResolution) fieldLabel = "等效分辨率";
                 else if (_sortField == SortField.Tag) fieldLabel = "标签";
 
                 if (_btnSortMode != null) _btnSortMode.Text = "排序: " + fieldLabel;
                 if (_btnSortDir != null) _btnSortDir.Text = _sortDescending ? "降序" : "升序";
+                if (_grid != null) _grid.ShowClarityBadge = (_sortField == SortField.EffectiveResolution);
 
                 if (_miRememberCurrentFolderSort != null) _miRememberCurrentFolderSort.Checked = IsCurrentFolderSortRemembered();
                 if (_miAutoSyncSystemSort != null) _miAutoSyncSystemSort.Checked = _autoSyncSystemFolderSort;
@@ -402,6 +405,7 @@ namespace DshGalleryExplorer
                 if (_miSortByCreated != null) _miSortByCreated.Checked = (_sortField == SortField.CreatedTime);
                 if (_miSortByModified != null) _miSortByModified.Checked = (_sortField == SortField.ModifiedTime);
                 if (_miSortBySize != null) _miSortBySize.Checked = (_sortField == SortField.Size);
+                if (_miSortByClarity != null) _miSortByClarity.Checked = (_sortField == SortField.EffectiveResolution);
                 if (_miSortByTag != null) _miSortByTag.Checked = (_sortField == SortField.Tag);
                 if (_miSortAsc != null) _miSortAsc.Checked = !_sortDescending;
                 if (_miSortDesc != null) _miSortDesc.Checked = _sortDescending;
@@ -423,6 +427,19 @@ namespace DshGalleryExplorer
             return _sortField == expectedField && _sortDescending == expectedDesc && IsCurrentFolderSortRemembered();
         }
 
+        internal List<string> GetCurrentItemNamesForTest()
+        {
+            List<string> names = new List<string>();
+            if (_grid != null && _grid.Items != null)
+            {
+                for (int i = 0; i < _grid.Items.Count; i++)
+                {
+                    if (_grid.Items[i] != null) names.Add(_grid.Items[i].Name);
+                }
+            }
+            return names;
+        }
+
         private void ApplySort(SortField field, bool descending, bool refreshNow = true, bool persistSetting = true)
         {
             _sortField = field;
@@ -442,11 +459,27 @@ namespace DshGalleryExplorer
             }
         }
 
+        private static Dictionary<string, string> _cachedExplorerSortMap = null;
+        private static int _cachedExplorerSortTick = 0;
+        private static int _explorerComBackoffUntilTick = 0;
+
         private static string TryDetectExplorerSortColumns(string targetDir)
         {
             if (string.IsNullOrEmpty(targetDir)) return null;
+            int now = Environment.TickCount;
+            if (now - _explorerComBackoffUntilTick < 0) return null;
+
             string normTarget = targetDir.Trim().TrimEnd('\\', '/');
             if (normTarget.Length == 2 && normTarget[1] == ':') normTarget += "\\";
+
+            if (_cachedExplorerSortMap != null && unchecked(now - _cachedExplorerSortTick) < 4000)
+            {
+                string cachedCols;
+                return _cachedExplorerSortMap.TryGetValue(normTarget, out cachedCols) ? cachedCols : null;
+            }
+
+            Stopwatch sw = Stopwatch.StartNew();
+            Dictionary<string, string> snap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             try
             {
                 Type shellType = Type.GetTypeFromProgID("Shell.Application");
@@ -458,6 +491,7 @@ namespace DshGalleryExplorer
                 int count = Convert.ToInt32(windows.GetType().InvokeMember("Count", System.Reflection.BindingFlags.GetProperty, null, windows, null));
                 for (int i = 0; i < count; i++)
                 {
+                    if (sw.ElapsedMilliseconds > 80) break;
                     try
                     {
                         object win = windows.GetType().InvokeMember("Item", System.Reflection.BindingFlags.InvokeMethod, null, windows, new object[] { i });
@@ -472,16 +506,23 @@ namespace DshGalleryExplorer
                         if (string.IsNullOrEmpty(folderPath)) continue;
                         string normFolder = folderPath.Trim().TrimEnd('\\', '/');
                         if (normFolder.Length == 2 && normFolder[1] == ':') normFolder += "\\";
-                        if (!string.Equals(normFolder, normTarget, StringComparison.OrdinalIgnoreCase)) continue;
 
                         string sortCols = doc.GetType().InvokeMember("SortColumns", System.Reflection.BindingFlags.GetProperty, null, doc, null) as string;
-                        if (!string.IsNullOrWhiteSpace(sortCols)) return sortCols.Trim();
+                        if (!string.IsNullOrWhiteSpace(sortCols)) snap[normFolder] = sortCols.Trim();
                     }
                     catch (Exception ex) { Log.Debug(ex, "检查单个 Explorer 窗口排序"); }
                 }
             }
             catch (Exception ex) { Log.Debug(ex, "读取 Shell.Application 窗口列表"); }
-            return null;
+
+            _cachedExplorerSortMap = snap;
+            _cachedExplorerSortTick = Environment.TickCount;
+            if (sw.ElapsedMilliseconds > 80)
+            {
+                _explorerComBackoffUntilTick = unchecked(Environment.TickCount + 15000);
+            }
+            string hit;
+            return snap.TryGetValue(normTarget, out hit) ? hit : null;
         }
 
         private bool TryApplyExplorerSortForDirectory(string dir)
@@ -547,6 +588,10 @@ namespace DshGalleryExplorer
             {
                 return a.IsFolder ? -1 : 1;
             }
+            if (sortField == SortField.EffectiveResolution && a.Clarity.HasClarity != b.Clarity.HasClarity)
+            {
+                return a.Clarity.HasClarity ? -1 : 1;
+            }
 
             int cmp = 0;
             switch (sortField)
@@ -559,6 +604,11 @@ namespace DshGalleryExplorer
                     break;
                 case SortField.Size:
                     cmp = a.SizeBytes.CompareTo(b.SizeBytes);
+                    break;
+                case SortField.EffectiveResolution:
+                    cmp = a.Clarity.EffectivePixels.CompareTo(b.Clarity.EffectivePixels);
+                    if (cmp == 0) cmp = a.Clarity.ClarityPermille.CompareTo(b.Clarity.ClarityPermille);
+                    if (cmp == 0) cmp = a.Clarity.NominalPixels.CompareTo(b.Clarity.NominalPixels);
                     break;
                 case SortField.Tag:
                     int rankA = GetPrimaryTagRank(a.TagUids);

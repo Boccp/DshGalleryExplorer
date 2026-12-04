@@ -40,7 +40,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\RepoSync.ps1 deploy 
 | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | 复制 / 剪切 / 粘贴文件或文件夹（跨卷保留四色标记） |
 | `Ctrl + Shift + C` | 复制选中项完整路径 |
 | `F2` / `Ctrl + Shift + N` / `Delete` | 重命名 / 新建文件夹 / 删除选中项 |
-| 顶栏「排序」/ 右键菜单 | 按名称（自然数字序）、创建时间、修改时间、大小或标签颜色升序/降序，按文件夹独立记忆 |
+| 顶栏「排序」/ 右键菜单 | 按名称（自然数字序）、创建时间、修改时间、大小、等效分辨率或标签颜色升序/降序，按文件夹独立记忆 |
 
 ### 2. 四色标记（`Ctrl + Q / W / E / R`）
 
@@ -82,6 +82,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\RepoSync.ps1 deploy 
 - `video_reels\`：视频悬停预览缓存
 - `_dsh_tags_ledger.json`、`tags_index\`：四色标记账本与分色索引
 - `_dsh_folder_sorts.json`：各文件夹排序方式记录
+- `_dsh_clarity_cache_v3.tsv`：图像等效分辨率与相同文件内容指纹缓存
 - `_dsh_sidebar_shortcuts.json`、`_dsh_archive_root.txt`：侧栏快捷路径与归档根目录配置
 - `logs\gallery-yyyyMMdd.log`：运行日志（保留最近 7 天，加 `--verbose` 或设 `LogLevel=Debug` 输出调试日志）
 - `config.ini`（可选）：

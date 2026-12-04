@@ -15,6 +15,7 @@ namespace DshGalleryExplorer
         private Font _nameFont;
         private Font _badgeFont;
         private Font _videoExtFont;
+        private Font _clarityFont;
         private Font _hudTitleFont;
         private Font _hudSubFont;
         private SolidBrush _textBrush;
@@ -55,6 +56,7 @@ namespace DshGalleryExplorer
                 _nameFont = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Regular);
                 _badgeFont = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold);
                 _videoExtFont = new Font("Consolas", 8.8f, FontStyle.Bold);
+                _clarityFont = new Font("Microsoft YaHei UI", 8.2f, FontStyle.Bold);
                 _hudTitleFont = new Font("Microsoft YaHei UI", 10f, FontStyle.Bold);
                 _hudSubFont = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Regular);
                 _textBrush = new SolidBrush(Color.FromArgb(232, 236, 242));
@@ -343,6 +345,7 @@ namespace DshGalleryExplorer
             if (_nameFont != null) { _nameFont.Dispose(); _nameFont = null; }
             if (_badgeFont != null) { _badgeFont.Dispose(); _badgeFont = null; }
             if (_videoExtFont != null) { _videoExtFont.Dispose(); _videoExtFont = null; }
+            if (_clarityFont != null) { _clarityFont.Dispose(); _clarityFont = null; }
             if (_hudTitleFont != null) { _hudTitleFont.Dispose(); _hudTitleFont = null; }
             if (_hudSubFont != null) { _hudSubFont.Dispose(); _hudSubFont = null; }
             if (_textBrush != null) { _textBrush.Dispose(); _textBrush = null; }
@@ -381,6 +384,37 @@ namespace DshGalleryExplorer
                 if (fill != null) g.FillPath(fill, path);
                 if (border != null) g.DrawPath(border, path);
             }
+        }
+
+        private void DrawClarityBadge(Graphics g, Rectangle thumbRect, ImageClarityInfo clarity)
+        {
+            string label = clarity.FormatCardBadge();
+            if (string.IsNullOrEmpty(label)) return;
+
+            SizeF measured = g.MeasureString(label, _clarityFont);
+            int bw = Math.Min(thumbRect.Width - 12, Math.Max(68, (int)Math.Ceiling(measured.Width) + 12));
+            int bh = 23;
+            int bx = thumbRect.Right - bw - 6;
+            int by = thumbRect.Bottom - bh - 6;
+            Rectangle box = new Rectangle(bx, by, bw, bh);
+
+            int pct = clarity.ClarityPercent;
+            Color fgColor = pct >= 80
+                ? Color.FromArgb(205, 240, 255)
+                : (pct >= 50 ? Color.FromArgb(228, 232, 240) : Color.FromArgb(255, 204, 128));
+            Color borderColor = pct >= 80
+                ? Color.FromArgb(165, 70, 175, 235)
+                : (pct >= 50 ? Color.FromArgb(145, 118, 128, 148) : Color.FromArgb(170, 215, 140, 52));
+
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (SolidBrush bg = new SolidBrush(Color.FromArgb(218, 14, 17, 24)))
+            using (Pen pen = new Pen(borderColor, 1.3f))
+            using (SolidBrush fg = new SolidBrush(fgColor))
+            {
+                DrawRoundedRect(g, box, 5, bg, pen);
+                g.DrawString(label, _clarityFont, fg, new PointF(bx + 6, by + 3));
+            }
+            g.SmoothingMode = SmoothingMode.None;
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -464,6 +498,10 @@ namespace DshGalleryExplorer
                         if (string.IsNullOrEmpty(vExt)) vExt = "VIDEO";
                         Bitmap vb = GetVideoBadgeBitmap(vExt);
                         g.DrawImageUnscaled(vb, thumbRect.Right - (vb.Width - 2) - 7, thumbRect.Bottom - (vb.Height - 2) - 7);
+                    }
+                    else if (_showClarityBadge && item.Clarity.HasClarity && thumbRect.Width >= 110)
+                    {
+                        DrawClarityBadge(g, thumbRect, item.Clarity);
                     }
                 }
 

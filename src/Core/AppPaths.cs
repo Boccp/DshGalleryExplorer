@@ -97,6 +97,8 @@ namespace DshGalleryExplorer
         public static string FolderSortsPath { get { return Path.Combine(CacheRoot, "_dsh_folder_sorts.json"); } }
         public static string SidebarShortcutsPath { get { return Path.Combine(CacheRoot, "_dsh_sidebar_shortcuts.json"); } }
         public static string ArchiveRootConfigPath { get { return Path.Combine(CacheRoot, "_dsh_archive_root.txt"); } }
+        public static string ClarityCachePath { get { return Path.Combine(CacheRoot, "_dsh_clarity_cache_v3.tsv"); } }
+        public static string LegacyClarityCacheV2Path { get { return Path.Combine(CacheRoot, "_dsh_clarity_cache_v2.tsv"); } }
 
         public static string ResolveDefaultArchiveRoot()
         {

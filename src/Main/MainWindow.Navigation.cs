@@ -133,6 +133,9 @@ namespace DshGalleryExplorer
         public void RefreshCurrentDirectory(int restoreScrollOffset = 0, string restoreSelectedPath = null)
         {
             HideVideoHoverPreview();
+            int gen = Interlocked.Increment(ref _claritySortGeneration);
+            if (_grid != null) _grid.ShowClarityBadge = (_sortField == SortField.EffectiveResolution);
+
             if (!string.IsNullOrEmpty(_activeTagFilter))
             {
                 TagSpec spec = null;
@@ -154,6 +157,10 @@ namespace DshGalleryExplorer
             perfScope.Dispose();
 
             _grid.SetItems(list, restoreScrollOffset, restoreSelectedPath);
+            if (_sortField == SortField.EffectiveResolution)
+            {
+                StartBackgroundClaritySortIfNeeded(list, gen);
+            }
         }
 
         /// <summary>
@@ -164,8 +171,13 @@ namespace DshGalleryExplorer
             SortField sortField, bool sortDescending, bool sortFoldersFirst, Func<string, List<string>> tagLookup)
         {
             DirectoryInfo di = new DirectoryInfo(directory);
-            bool needStat = (sortField == SortField.CreatedTime || sortField == SortField.ModifiedTime || sortField == SortField.Size);
+            bool needStat = (sortField == SortField.CreatedTime || sortField == SortField.ModifiedTime || sortField == SortField.Size || sortField == SortField.EffectiveResolution);
+            if (sortField == SortField.EffectiveResolution)
+            {
+                ImageClarityAnalyzer.EnsureCacheLoaded();
+            }
             FileSystemInfo[] entries = di.GetFileSystemInfos();
+            List<EntryItem> syncClarityCandidates = sortField == SortField.EffectiveResolution ? new List<EntryItem>() : null;
 
             foreach (FileSystemInfo fsi in entries)
             {
@@ -193,24 +205,214 @@ namespace DshGalleryExplorer
                     if (name.StartsWith("_dsh_") || name.StartsWith("_library_")) continue;
                     FileInfo fi = fsi as FileInfo;
                     string ext = Path.GetExtension(name).ToLowerInvariant();
-                    bool isMedia = Array.IndexOf(IMAGE_EXTS, ext) >= 0 || VirtualGridCanvas.IsVideoExtension(ext);
-                    list.Add(new EntryItem
+                    bool isImage = Array.IndexOf(IMAGE_EXTS, ext) >= 0;
+                    bool isMedia = isImage || VirtualGridCanvas.IsVideoExtension(ext);
+                    long len = (fi != null) ? fi.Length : 0L;
+                    DateTime mtimeUtc = fsi.LastWriteTimeUtc;
+
+                    ImageClarityInfo clarity = default(ImageClarityInfo);
+                    if (isImage && sortField == SortField.EffectiveResolution)
+                    {
+                        ImageClarityAnalyzer.TryGetCached(fsi.FullName, len, mtimeUtc.Ticks, out clarity);
+                    }
+
+                    EntryItem item = new EntryItem
                     {
                         FullPath = fsi.FullName,
                         Name = name,
                         IsFolder = false,
-                        SizeBytes = (needStat && fi != null) ? fi.Length : 0L,
+                        SizeBytes = needStat ? len : 0L,
                         CreatedAt = needStat ? fsi.CreationTimeUtc : DateTime.MinValue,
-                        ModifiedAt = needStat ? fsi.LastWriteTimeUtc : DateTime.MinValue,
+                        ModifiedAt = needStat ? mtimeUtc : DateTime.MinValue,
                         TagUids = tagLookup(fsi.FullName),
-                        CoverImagePath = isMedia ? fsi.FullName : null
-                    });
+                        CoverImagePath = isMedia ? fsi.FullName : null,
+                        Clarity = clarity
+                    };
+                    list.Add(item);
+
+                    if (isImage && sortField == SortField.EffectiveResolution && !clarity.HasClarity)
+                    {
+                        syncClarityCandidates.Add(item);
+                    }
                 }
             }
+
+            // 仅对小型目录（<= 64 项且未缓存 <= 24 张）在首屏同步算完；大目录 0ms 立即打开界面，全部转后台低优先级线程计算
+            if (syncClarityCandidates != null && syncClarityCandidates.Count > 0 && syncClarityCandidates.Count <= 24 && list.Count <= 64)
+            {
+                ComputeClarityBatchWithBudget(syncClarityCandidates, 1200);
+            }
+            if (sortField == SortField.EffectiveResolution && list.Count <= 64)
+            {
+                ImageClarityAnalyzer.FlushCacheToDiskIfDirty();
+            }
+
             using (Perf.Measure("dir.sort"))
             {
                 list.Sort((a, b) => CompareEntries(a, b, sortField, sortDescending, sortFoldersFirst));
             }
+        }
+
+        internal static void ComputeClarityBatchWithBudget(List<EntryItem> pending, int maxBudgetMs)
+        {
+            if (pending == null || pending.Count == 0) return;
+            Stopwatch sw = Stopwatch.StartNew();
+            int next = 0;
+            int maxDeg = Math.Max(2, Math.Min(Environment.ProcessorCount / 2, 6));
+            Parallel.For(0, Math.Min(maxDeg, pending.Count), worker =>
+            {
+                while (true)
+                {
+                    if (sw.ElapsedMilliseconds > maxBudgetMs) break;
+                    int idx = Interlocked.Increment(ref next) - 1;
+                    if (idx < 0 || idx >= pending.Count) break;
+                    EntryItem it = pending[idx];
+                    if (it == null || it.Clarity.HasClarity) continue;
+                    it.Clarity = ImageClarityAnalyzer.GetOrCompute(it.FullPath, it.SizeBytes, it.ModifiedAt.Ticks);
+                }
+            });
+        }
+
+        private void StartBackgroundClaritySortIfNeeded(List<EntryItem> items, int gen)
+        {
+            if (items == null || items.Count == 0) return;
+            List<EntryItem> remaining = new List<EntryItem>();
+            int totalImages = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                EntryItem it = items[i];
+                if (it != null && !it.IsFolder && ImageClarityAnalyzer.IsSupportedImagePath(it.FullPath))
+                {
+                    totalImages++;
+                    if (!it.Clarity.HasClarity) remaining.Add(it);
+                }
+            }
+            if (remaining.Count == 0)
+            {
+                ImageClarityAnalyzer.FlushCacheToDiskIfDirty();
+                return;
+            }
+
+            int baseDone = totalImages - remaining.Count;
+            _statusLabel.Text = string.Format("正在计算等效分辨率 ({0}/{1}) ...", baseDone, totalImages);
+
+            // 结果通过无锁队列投递回 UI 线程再写入 EntryItem.Clarity，彻底避免后台写与 UI 线程 List.Sort 并发竞争
+            ConcurrentQueue<KeyValuePair<EntryItem, ImageClarityInfo>> readyQueue =
+                new ConcurrentQueue<KeyValuePair<EntryItem, ImageClarityInfo>>();
+
+            int workerCount = Math.Min(Math.Max(2, Environment.ProcessorCount / 4), Math.Min(4, remaining.Count));
+            int next = 0;
+            int doneInRemaining = 0;
+            int aliveWorkers = workerCount;
+            long lastStatusTick = Environment.TickCount;
+            long lastResortTick = Environment.TickCount;
+            int resortIntervalMs = items.Count > 240 ? 1500 : 500;
+
+            for (int w = 0; w < workerCount; w++)
+            {
+                Thread th = new Thread(() =>
+                {
+                    try
+                    {
+                        while (true)
+                        {
+                            if (gen != _claritySortGeneration || IsDisposed) break;
+                            int idx = Interlocked.Increment(ref next) - 1;
+                            if (idx < 0 || idx >= remaining.Count) break;
+                            EntryItem it = remaining[idx];
+                            if (it != null)
+                            {
+                                ImageClarityInfo info = ImageClarityAnalyzer.GetOrCompute(it.FullPath, it.SizeBytes, it.ModifiedAt.Ticks);
+                                if (info.HasClarity)
+                                {
+                                    readyQueue.Enqueue(new KeyValuePair<EntryItem, ImageClarityInfo>(it, info));
+                                }
+                            }
+                            int curDone = Interlocked.Increment(ref doneInRemaining);
+                            if ((curDone & 127) == 0)
+                            {
+                                ImageClarityAnalyzer.FlushCacheToDiskIfDirty();
+                            }
+
+                            long nowTick = Environment.TickCount;
+                            long prevSt = Interlocked.Read(ref lastStatusTick);
+                            if (nowTick - prevSt >= 250 && Interlocked.CompareExchange(ref lastStatusTick, nowTick, prevSt) == prevSt)
+                            {
+                                bool doResort = false;
+                                long prevRs = Interlocked.Read(ref lastResortTick);
+                                if (nowTick - prevRs >= resortIntervalMs && Interlocked.CompareExchange(ref lastResortTick, nowTick, prevRs) == prevRs)
+                                {
+                                    doResort = true;
+                                }
+                                PostClarityProgressUpdate(gen, readyQueue, baseDone + curDone, totalImages, doResort, false);
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        if (Interlocked.Decrement(ref aliveWorkers) == 0)
+                        {
+                            ImageClarityAnalyzer.FlushCacheToDiskIfDirty();
+                            if (gen == _claritySortGeneration && !IsDisposed)
+                            {
+                                PostClarityProgressUpdate(gen, readyQueue, totalImages, totalImages, true, true);
+                            }
+                        }
+                    }
+                });
+                th.IsBackground = true;
+                th.Priority = ThreadPriority.BelowNormal;
+                th.Name = "dsh-clarity-" + w;
+                th.Start();
+            }
+        }
+
+        private void PostClarityProgressUpdate(
+            int gen,
+            ConcurrentQueue<KeyValuePair<EntryItem, ImageClarityInfo>> readyQueue,
+            int doneCount,
+            int totalCount,
+            bool resortNow,
+            bool finished)
+        {
+            try
+            {
+                if (IsDisposed || !IsHandleCreated) return;
+                BeginInvoke(new Action(() =>
+                {
+                    if (gen != _claritySortGeneration || IsDisposed) return;
+
+                    int applied = 0;
+                    KeyValuePair<EntryItem, ImageClarityInfo> kv;
+                    while (readyQueue.TryDequeue(out kv))
+                    {
+                        if (kv.Key != null)
+                        {
+                            kv.Key.Clarity = kv.Value;
+                            applied++;
+                        }
+                    }
+
+                    if ((resortNow || finished) && _sortField == SortField.EffectiveResolution && _grid != null)
+                    {
+                        _grid.ReSortInPlace((a, b) => CompareEntries(a, b, _sortField, _sortDescending, _sortFoldersFirst));
+                    }
+                    else if (applied > 0 && _grid != null && _grid.ShowClarityBadge)
+                    {
+                        _grid.Invalidate();
+                    }
+
+                    if (!finished)
+                    {
+                        _statusLabel.Text = string.Format("正在计算等效分辨率 ({0}/{1}) ...", doneCount, totalCount);
+                    }
+                    else
+                    {
+                        OnSelectionChanged();
+                    }
+                }));
+            }
+            catch { }
         }
 
         public static string FindFirstImageInFolder(string folderPath, int depth = 0)

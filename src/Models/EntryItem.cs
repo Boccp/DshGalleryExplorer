@@ -28,6 +28,7 @@ namespace DshGalleryExplorer
         public DateTime ModifiedAt;
         public List<string> TagUids = new List<string>();
         public string CoverImagePath;
+        public ImageClarityInfo Clarity;
         public Rectangle Bounds;
         public bool IsSelected;
     }

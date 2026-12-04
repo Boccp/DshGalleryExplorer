@@ -213,6 +213,45 @@ namespace DshGalleryExplorer
 
         private volatile bool _dirtyThumbnails = false;
         private System.Windows.Forms.Timer _thumbInvalidateTimer;
+        private int _lastPreloadScrollOffset = -999999;
+
+        private void TrimThumbnailCacheIfNeeded(List<EntryItem> keepItems)
+        {
+            // 防止切换多个数千张图片的大目录后，非托管 GDI+ HBITMAP 突破 Windows 单进程 10000 句柄上限导致卡死
+            if (_thumbCache.Count <= 1350) return;
+
+            HashSet<string> activePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (keepItems != null)
+            {
+                int limit = Math.Min(keepItems.Count, 800);
+                for (int i = 0; i < limit; i++)
+                {
+                    if (keepItems[i] != null && !string.IsNullOrEmpty(keepItems[i].FullPath))
+                        activePaths.Add(keepItems[i].FullPath);
+                }
+            }
+
+            foreach (KeyValuePair<string, Bitmap> kv in _thumbCache)
+            {
+                if (_thumbCache.Count <= 900) break;
+                if (activePaths.Contains(kv.Key)) continue;
+                Bitmap removed;
+                if (_thumbCache.TryRemove(kv.Key, out removed) && removed != null)
+                {
+                    try { removed.Dispose(); } catch { }
+                }
+            }
+            ClearScaledThumbnailCache();
+        }
+
+        private void MaybeScheduleScrollPreload()
+        {
+            if (_items == null || _items.Count <= 280) return;
+            if (Math.Abs(_scrollOffset - _lastPreloadScrollOffset) >= Math.Max(480, _tileSize * 2))
+            {
+                StartEagerDirectoryPreload(_items);
+            }
+        }
 
         private void StartEagerDirectoryPreload(List<EntryItem> snapshot)
         {
@@ -220,18 +259,41 @@ namespace DshGalleryExplorer
             if (snapshot == null || snapshot.Count == 0) return;
 
             int curScroll = _scrollOffset;
-            List<EntryItem> workList = new List<EntryItem>(snapshot);
-            workList.Sort((a, b) =>
+            _lastPreloadScrollOffset = curScroll;
+            int viewH = Math.Max(800, ClientSize.Height);
+            int maxPreloadCount = 280;
+
+            // 大目录仅预载当前视口附近 280 项（避免一打开 8000+ 项文件夹就用 12 线程疯狂扫盘抢占 IO）
+            List<EntryItem> workList;
+            if (snapshot.Count <= maxPreloadCount)
             {
-                int da = Math.Abs(a.Bounds.Top - curScroll);
-                int db = Math.Abs(b.Bounds.Top - curScroll);
-                return da.CompareTo(db);
-            });
+                workList = new List<EntryItem>(snapshot);
+                workList.Sort((a, b) =>
+                {
+                    int da = Math.Abs(a.Bounds.Top - curScroll);
+                    int db = Math.Abs(b.Bounds.Top - curScroll);
+                    return da.CompareTo(db);
+                });
+            }
+            else
+            {
+                workList = new List<EntryItem>(maxPreloadCount);
+                int rowStride = Math.Max(1, (_tileSize + 44) + 16);
+                int centerRow = Math.Max(0, (curScroll + viewH / 2 - 18) / rowStride);
+                int centerIdx = Math.Max(0, Math.Min(snapshot.Count - 1, centerRow * Math.Max(1, _columnsCount)));
+                workList.Add(snapshot[centerIdx]);
+                for (int delta = 1; workList.Count < maxPreloadCount && (centerIdx - delta >= 0 || centerIdx + delta < snapshot.Count); delta++)
+                {
+                    if (centerIdx + delta < snapshot.Count) workList.Add(snapshot[centerIdx + delta]);
+                    if (workList.Count >= maxPreloadCount) break;
+                    if (centerIdx - delta >= 0) workList.Add(snapshot[centerIdx - delta]);
+                }
+            }
 
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 int nextIdx = 0;
-                int workerCount = Math.Min(Math.Max(4, Environment.ProcessorCount / 2), workList.Count);
+                int workerCount = Math.Min(4, workList.Count);
                 for (int w = 0; w < workerCount; w++)
                 {
                     ThreadPool.QueueUserWorkItem(__ =>
@@ -284,7 +346,14 @@ namespace DshGalleryExplorer
                     }
                     else
                     {
-                        _dirtyThumbnails = true;
+                        // 仅当解码完成的条目位于可见视口附近时才触发重绘，杜绝后台预载屏外条目时每秒 60 次无效 4K 全屏重绘
+                        Rectangle b = item.Bounds;
+                        int vTop = _scrollOffset - 900;
+                        int vBot = _scrollOffset + Math.Max(1080, ClientSize.Height) + 900;
+                        if (b.Height <= 0 || (b.Bottom >= vTop && b.Top <= vBot))
+                        {
+                            _dirtyThumbnails = true;
+                        }
                     }
                 }
             }
