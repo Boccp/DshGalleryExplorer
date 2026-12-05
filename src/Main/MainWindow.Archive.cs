@@ -49,10 +49,10 @@ namespace DshGalleryExplorer
 
         private void UpdateArchiveRootUI()
         {
-            if (_btnArchiveConfig != null) _btnArchiveConfig.Text = "归档库: " + _archiveRoot;
-            if (_legendLabel != null)
+            if (_btnArchiveConfig != null)
             {
-                _legendLabel.Text = "Ctrl+Q/W/E/R 红/橙/黄/绿标记  ·  Ctrl+T 归档 (" + _archiveRoot + ")";
+                _btnArchiveConfig.Text = "归档库: " + _archiveRoot;
+                _btnArchiveConfig.AutoEllipsis = true;
             }
             if (_miArchiveToggle != null)
             {

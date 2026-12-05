@@ -26,56 +26,48 @@ namespace DshGalleryExplorer
             {
                 Dock = DockStyle.Top,
                 Height = 42,
-                BackColor = Color.FromArgb(22, 42, 48),
+                BackColor = Color.FromArgb(17, 25, 35),
                 Visible = false
             };
 
             Label titleLbl = new Label
             {
                 Text = "保存目录",
-                ForeColor = Color.FromArgb(0, 229, 255),
-                Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(180, 194, 212),
+                Font = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Bold),
                 AutoSize = true,
-                Location = new Point(14, 11)
+                Location = new Point(14, 12)
             };
             _topSaveBarPanel.Controls.Add(titleLbl);
 
             _saveLocationLabel = new Label
             {
                 Text = _saveFolderPath,
-                ForeColor = Color.FromArgb(215, 235, 242),
-                BackColor = Color.FromArgb(18, 28, 34),
+                ForeColor = Color.FromArgb(228, 236, 245),
+                BackColor = Color.FromArgb(12, 16, 23),
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = new Font("Microsoft YaHei UI", 9f, FontStyle.Regular),
                 AutoEllipsis = true,
                 TextAlign = ContentAlignment.MiddleLeft,
-                Location = new Point(88, 8),
-                Size = new Size(360, 26)
+                Location = new Point(84, 8),
+                Size = new Size(460, 26)
             };
             _topSaveBarPanel.Controls.Add(_saveLocationLabel);
-
-            Label tipLbl = new Label
-            {
-                Text = "拖拽或双点定框  ·  Tab 水平镜像  ·  R 上次选框  ·  ~ 保存  ·  右键上一步",
-                ForeColor = Color.FromArgb(190, 225, 240),
-                Font = new Font("Microsoft YaHei UI", 9f, FontStyle.Regular),
-                AutoSize = true,
-                Location = new Point(464, 12)
-            };
-            _topSaveBarPanel.Controls.Add(tipLbl);
 
             Button openDirBtn = new Button
             {
                 Text = "打开目录",
                 Size = new Size(76, 26),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(30, 52, 60),
-                ForeColor = Color.White,
+                BackColor = Color.FromArgb(28, 35, 47),
+                ForeColor = Color.FromArgb(236, 240, 246),
                 Font = new Font("Microsoft YaHei UI", 8.8f),
                 Cursor = Cursors.Hand,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
-            openDirBtn.FlatAppearance.BorderColor = Color.FromArgb(0, 180, 210);
+            openDirBtn.FlatAppearance.BorderColor = Color.FromArgb(52, 64, 82);
+            openDirBtn.FlatAppearance.MouseOverBackColor = Color.FromArgb(40, 48, 64);
+            openDirBtn.FlatAppearance.MouseDownBackColor = Color.FromArgb(22, 27, 36);
             openDirBtn.Click += (s, e) =>
             {
                 try
@@ -92,13 +84,15 @@ namespace DshGalleryExplorer
                 Text = "更改目录",
                 Size = new Size(76, 26),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(30, 52, 60),
-                ForeColor = Color.White,
+                BackColor = Color.FromArgb(28, 35, 47),
+                ForeColor = Color.FromArgb(236, 240, 246),
                 Font = new Font("Microsoft YaHei UI", 8.8f),
                 Cursor = Cursors.Hand,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
-            changeDirBtn.FlatAppearance.BorderColor = Color.FromArgb(0, 180, 210);
+            changeDirBtn.FlatAppearance.BorderColor = Color.FromArgb(52, 64, 82);
+            changeDirBtn.FlatAppearance.MouseOverBackColor = Color.FromArgb(40, 48, 64);
+            changeDirBtn.FlatAppearance.MouseDownBackColor = Color.FromArgb(22, 27, 36);
             changeDirBtn.Click += (s, e) =>
             {
                 using (FolderBrowserDialog dlg = new FolderBrowserDialog())
@@ -110,7 +104,7 @@ namespace DshGalleryExplorer
                         _saveFolderPath = dlg.SelectedPath;
                         _saveLocationLabel.Text = _saveFolderPath;
                         SaveScreenshotSettings();
-                        ShowToast("已更新截图保存目录: " + _saveFolderPath);
+                        ShowToast("已更新保存目录");
                     }
                 }
                 Focus();
@@ -120,7 +114,7 @@ namespace DshGalleryExplorer
             {
                 openDirBtn.Location = new Point(_topSaveBarPanel.ClientSize.Width - 90, 8);
                 changeDirBtn.Location = new Point(_topSaveBarPanel.ClientSize.Width - 172, 8);
-                tipLbl.MaximumSize = new Size(Math.Max(100, changeDirBtn.Left - tipLbl.Left - 12), 24);
+                _saveLocationLabel.Width = Math.Max(160, Math.Min(620, changeDirBtn.Left - _saveLocationLabel.Left - 14));
             };
             openDirBtn.Location = new Point(_topSaveBarPanel.ClientSize.Width - 90, 8);
             changeDirBtn.Location = new Point(_topSaveBarPanel.ClientSize.Width - 172, 8);

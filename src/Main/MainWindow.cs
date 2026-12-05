@@ -63,7 +63,6 @@ namespace DshGalleryExplorer
         private Button _btnSortMode;
         private Button _btnSortDir;
         private Button _btnArchiveConfig;
-        private Label _legendLabel;
         private ToolStripMenuItem _miArchiveToggle;
         private ToolStripMenuItem _miRememberCurrentFolderSort;
         private ToolStripMenuItem _miAutoSyncSystemSort;
@@ -86,8 +85,10 @@ namespace DshGalleryExplorer
         private TextBox _addressBox;
         private Label _statusLabel;
         private Label _zoomLabel;
-        private TrackBar _zoomSlider;
+        private DarkZoomSlider _zoomSlider;
         private ListBox _sidebarList;
+        private int _sidebarHoverIndex = -1;
+        private int _lastValidSidebarIndex = -1;
         private VirtualGridCanvas _grid;
         private ContextMenuStrip _contextMenu;
         private FileSystemWatcher _ledgerWatcher;

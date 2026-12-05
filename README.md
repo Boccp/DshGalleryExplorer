@@ -61,7 +61,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\RepoSync.ps1 deploy 
 
 ### 4. 内置看图器与 `~` 键裁剪截图
 
-- **浏览**：滚轮以光标为中心缩放（最高 `24×`），按住左键拖动平移，双击复位适应窗口；`← / →`、`A / D`、`PageUp / PageDown` 或鼠标侧键翻页。
+- **浏览**：滚轮、`← / →`、`A / D`、`PageUp / PageDown` 或鼠标侧键切换上/下一张；双击画面或按 `Esc` 关闭看图器。
 - **裁剪截图**：
   1. 按左上角 `~` 键进入截图模式，显示十字准星与局部像素放大镜（坐标与 RGB 色值）；
   2. 按 `Tab` 键切换水平镜像（预览、选框映射与导出 PNG 同步翻转）；

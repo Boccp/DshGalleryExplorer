@@ -7,7 +7,7 @@
 ```text
 DshGalleryExplorer/
 ├── build.ps1                          # 一键编译 + --self-test-sort 自动化自检脚本（%TEMP% 隔离运行）
-├── version.txt                        # 语义化版本号 (2.0.5)
+├── version.txt                        # 语义化版本号 (2.0.6)
 ├── tools/
 │   └── RepoSync.ps1                   # 双仓库编译自检、本机部署、代理探测与 GitHub Release 同步脚本
 ├── python/                            # Python 侧 NTFS :files 标签读写 SDK 与纯净度治理工具

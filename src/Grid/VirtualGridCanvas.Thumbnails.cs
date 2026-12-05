@@ -379,7 +379,7 @@ namespace DshGalleryExplorer
                     byte[] hash = md5.ComputeHash(Encoding.UTF8.GetBytes(key));
                     StringBuilder sb = new StringBuilder(32);
                     for (int i = 0; i < hash.Length; i++) sb.Append(hash[i].ToString("x2"));
-                    return Path.Combine(DISK_CACHE_DIR, sb.ToString() + (item.IsFolder ? ".png" : ".jpg"));
+                    return Path.Combine(DISK_CACHE_DIR, sb.ToString() + (item.IsFolder ? ".v2.png" : ".jpg"));
                 }
             }
             catch (Exception ex)
@@ -512,17 +512,8 @@ namespace DshGalleryExplorer
 
                         if (isFolder)
                         {
-                            using (SolidBrush tabFill = new SolidBrush(Color.FromArgb(245, 179, 36)))
-                            using (Pen tabPen = new Pen(Color.FromArgb(186, 122, 12), 2.5f))
-                            using (SolidBrush cardBg = new SolidBrush(Color.FromArgb(30, 32, 38)))
-                            using (Pen rimPen = new Pen(Color.FromArgb(245, 185, 45), 3.5f))
-                            {
-                                DrawRoundedRect(g, new Rectangle(10, 4, 132, 34), 10, tabFill, tabPen);
-                                DrawRoundedRect(g, new Rectangle(5, 16, targetSize - 10, targetSize - 21), 16, cardBg, rimPen);
-                            }
-
-                            Rectangle imgBox = new Rectangle(10, 21, targetSize - 20, targetSize - 31);
-                            DrawCoverCroppedImage(g, src, imgBox);
+                            // 文件夹采用干净的铺满裁切封面，仅由右下角单枚精致文件夹徽标提示类型，去除双重粗黄框叠加
+                            DrawCoverCroppedImage(g, src, new Rectangle(0, 0, targetSize, targetSize));
                         }
                         else
                         {

@@ -53,11 +53,11 @@ namespace DshGalleryExplorer
         {
             if (_nameFont == null)
             {
-                _nameFont = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Regular);
-                _badgeFont = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold);
-                _videoExtFont = new Font("Consolas", 8.8f, FontStyle.Bold);
-                _clarityFont = new Font("Microsoft YaHei UI", 8.2f, FontStyle.Bold);
-                _hudTitleFont = new Font("Microsoft YaHei UI", 10f, FontStyle.Bold);
+                _nameFont = new Font("Microsoft YaHei UI", 9.1f, FontStyle.Regular);
+                _badgeFont = new Font("Microsoft YaHei UI", 9.0f, FontStyle.Bold);
+                _videoExtFont = new Font("Consolas", 8.5f, FontStyle.Bold);
+                _clarityFont = new Font("Consolas", 8.5f, FontStyle.Bold);
+                _hudTitleFont = new Font("Microsoft YaHei UI", 9.8f, FontStyle.Bold);
                 _hudSubFont = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Regular);
                 _textBrush = new SolidBrush(Color.FromArgb(232, 236, 242));
                 _placeholderBg = new SolidBrush(Color.FromArgb(34, 38, 48));
@@ -94,17 +94,17 @@ namespace DshGalleryExplorer
                     });
                 }
 
-                _badgeFolderBmp = new Bitmap(44, 34, PixelFormat.Format32bppPArgb);
+                _badgeFolderBmp = new Bitmap(36, 26, PixelFormat.Format32bppPArgb);
                 using (Graphics fg = Graphics.FromImage(_badgeFolderBmp))
-                using (SolidBrush bg = new SolidBrush(Color.FromArgb(225, 20, 22, 28)))
-                using (Pen pen = new Pen(Color.FromArgb(255, 200, 55), 1.8f))
-                using (SolidBrush fgBrush = new SolidBrush(Color.FromArgb(255, 205, 60)))
+                using (SolidBrush bg = new SolidBrush(Color.FromArgb(218, 16, 19, 26)))
+                using (Pen pen = new Pen(Color.FromArgb(145, 235, 178, 62), 1.2f))
+                using (SolidBrush fgBrush = new SolidBrush(Color.FromArgb(238, 184, 68)))
                 {
                     fg.SmoothingMode = SmoothingMode.AntiAlias;
-                    Rectangle r = new Rectangle(1, 1, 42, 32);
-                    DrawRoundedRect(fg, r, 7, bg, pen);
-                    fg.FillRectangle(fgBrush, r.X + 8, r.Y + 7, 10, 4);
-                    fg.FillRectangle(fgBrush, r.X + 8, r.Y + 10, 26, 15);
+                    Rectangle r = new Rectangle(1, 1, 34, 24);
+                    DrawRoundedRect(fg, r, 5, bg, pen);
+                    fg.FillRectangle(fgBrush, r.X + 8, r.Y + 6, 7, 3);
+                    fg.FillRectangle(fgBrush, r.X + 8, r.Y + 8, 18, 11);
                 }
             }
 
@@ -124,14 +124,14 @@ namespace DshGalleryExplorer
             {
                 int cardW = _tileSize;
                 int cardH = _tileSize + 44;
-                Color fill = Color.FromArgb(26, 29, 37);
-                Color borderColor = Color.Empty;
-                float borderW = 0f;
-                if (stateKind == 1) fill = Color.FromArgb(36, 40, 52);
-                else if (stateKind == 2) { fill = Color.FromArgb(38, 62, 102); borderColor = Color.FromArgb(88, 175, 255); borderW = 2.5f; }
-                else if (stateKind == 3) { fill = Color.FromArgb(30, 88, 65); borderColor = Color.FromArgb(40, 220, 120); borderW = 3.0f; }
+                Color fill = Color.FromArgb(24, 27, 35);
+                Color borderColor = Color.FromArgb(38, 44, 56);
+                float borderW = 1.0f;
+                if (stateKind == 1) { fill = Color.FromArgb(31, 36, 47); borderColor = Color.FromArgb(56, 65, 82); }
+                else if (stateKind == 2) { fill = Color.FromArgb(32, 48, 74); borderColor = Color.FromArgb(56, 189, 248); borderW = 2.0f; }
+                else if (stateKind == 3) { fill = Color.FromArgb(26, 72, 54); borderColor = Color.FromArgb(40, 208, 120); borderW = 2.5f; }
 
-                // Format32bppRgb 不带 Alpha 通道，GDI+ DrawImageUnscaled 直接走不透明扫描线拷贝，消除全卡片 Alpha 混合开销
+                // Format32bppRgb 不带 Alpha 通道，预合成外卡片 R=10 与同心内舞台凹槽 R=4 (10 - 6 = 4)
                 bmp = new Bitmap(cardW + 4, cardH + 4, PixelFormat.Format32bppRgb);
                 using (Graphics g = Graphics.FromImage(bmp))
                 {
@@ -143,9 +143,14 @@ namespace DshGalleryExplorer
                     {
                         DrawRoundedRect(g, r, 10, b, p);
                     }
+                    int innerDim = Math.Max(16, cardW - 12);
+                    using (SolidBrush stageFill = new SolidBrush(Color.FromArgb(14, 17, 23)))
+                    {
+                        DrawRoundedRect(g, new Rectangle(8, 8, innerDim, innerDim), 4, stageFill, null);
+                    }
                     if (tagRingColor != Color.Empty)
                     {
-                        using (Pen tp = new Pen(tagRingColor, 3.5f))
+                        using (Pen tp = new Pen(tagRingColor, 2.8f))
                         {
                             DrawRoundedRect(g, r, 10, null, tp);
                         }
@@ -181,26 +186,26 @@ namespace DshGalleryExplorer
             Bitmap bmp;
             if (!_videoBadgeBmps.TryGetValue(vExt, out bmp) || bmp == null)
             {
-                int bw = Math.Max(54, 24 + vExt.Length * 8);
-                int bh = 26;
+                int bw = Math.Max(52, 22 + vExt.Length * 8);
+                int bh = 24;
                 bmp = new Bitmap(bw + 2, bh + 2, PixelFormat.Format32bppPArgb);
                 using (Graphics g = Graphics.FromImage(bmp))
-                using (SolidBrush videoBadgeBg = new SolidBrush(Color.FromArgb(230, 14, 18, 26)))
-                using (Pen videoBadgePen = new Pen(Color.FromArgb(0, 215, 255), 1.8f))
-                using (SolidBrush videoBadgeFg = new SolidBrush(Color.FromArgb(0, 229, 255)))
+                using (SolidBrush videoBadgeBg = new SolidBrush(Color.FromArgb(222, 15, 19, 27)))
+                using (Pen videoBadgePen = new Pen(Color.FromArgb(95, 255, 255, 255), 1.1f))
+                using (SolidBrush videoBadgeFg = new SolidBrush(Color.FromArgb(228, 234, 244)))
                 {
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
                     Rectangle box = new Rectangle(1, 1, bw, bh);
-                    DrawRoundedRect(g, box, 6, videoBadgeBg, videoBadgePen);
+                    DrawRoundedRect(g, box, 5, videoBadgeBg, videoBadgePen);
                     Point[] tri = new[]
                     {
                         new Point(box.X + 8, box.Y + 6),
                         new Point(box.X + 8, box.Bottom - 6),
-                        new Point(box.X + 18, box.Y + bh / 2)
+                        new Point(box.X + 16, box.Y + bh / 2)
                     };
                     g.FillPolygon(videoBadgeFg, tri);
-                    g.DrawString(vExt, _videoExtFont, videoBadgeFg, new PointF(box.X + 21, box.Y + 5));
+                    g.DrawString(vExt, _videoExtFont, videoBadgeFg, new PointF(box.X + 19, box.Y + 4));
                 }
                 _videoBadgeBmps[vExt] = bmp;
             }
@@ -210,10 +215,6 @@ namespace DshGalleryExplorer
         private Bitmap GetOrCreateScaledThumb(string fullPath, Bitmap src320, int thumbDim)
         {
             if (thumbDim <= 0) return src320;
-            if (src320.Width == thumbDim && src320.Height == thumbDim && src320.PixelFormat == PixelFormat.Format32bppPArgb)
-            {
-                return src320;
-            }
             if (_scaledThumbSize != thumbDim)
             {
                 ClearScaledThumbnailCache();
@@ -224,7 +225,6 @@ namespace DshGalleryExplorer
             {
                 return scaled;
             }
-            // 超大目录滚动时限制预缩放缓存上限，防止无界增长
             if (_scaledThumbCache.Count > 900)
             {
                 ClearScaledThumbnailCache();
@@ -306,6 +306,8 @@ namespace DshGalleryExplorer
                 }
             });
 
+            ApplyConcentricCornerMask(dstPx, dstDim, 4);
+
             Bitmap scaled = new Bitmap(dstDim, dstDim, PixelFormat.Format32bppPArgb);
             BitmapData dbd = scaled.LockBits(new Rectangle(0, 0, dstDim, dstDim), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
             try
@@ -324,6 +326,52 @@ namespace DshGalleryExplorer
             }
             finally { scaled.UnlockBits(dbd); }
             return scaled;
+        }
+
+        /// <summary>
+        /// 对缩略图四角共 64 个像素施加抗锯齿同心圆角遮罩（R_inner = R_outer(10) - pad(6) = 4px），零绘制期裁剪开销。
+        /// </summary>
+        private static void ApplyConcentricCornerMask(int[] px, int dim, int radius)
+        {
+            if (dim < radius * 2 + 2 || radius <= 0) return;
+            double radCenter = radius - 0.5;
+            for (int dy = 0; dy < radius; dy++)
+            {
+                for (int dx = 0; dx < radius; dx++)
+                {
+                    double ox = radCenter - dx;
+                    double oy = radCenter - dy;
+                    double dist = Math.Sqrt(ox * ox + oy * oy);
+                    double covF = (radius + 0.5) - dist;
+                    if (covF >= 1.0) continue;
+                    uint cov = covF <= 0.0 ? 0u : (uint)Math.Round(covF * 255.0);
+
+                    int[] idxs = new int[]
+                    {
+                        dy * dim + dx,
+                        dy * dim + (dim - 1 - dx),
+                        (dim - 1 - dy) * dim + dx,
+                        (dim - 1 - dy) * dim + (dim - 1 - dx)
+                    };
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int pos = idxs[k];
+                        uint c = (uint)px[pos];
+                        if (cov == 0u)
+                        {
+                            px[pos] = 0;
+                        }
+                        else
+                        {
+                            uint b = ((c & 0xFFu) * cov + 127u) / 255u;
+                            uint g = (((c >> 8) & 0xFFu) * cov + 127u) / 255u;
+                            uint r = (((c >> 16) & 0xFFu) * cov + 127u) / 255u;
+                            uint a = (((c >> 24) & 0xFFu) * cov + 127u) / 255u;
+                            px[pos] = (int)(b | (g << 8) | (r << 16) | (a << 24));
+                        }
+                    }
+                }
+            }
         }
 
         private void DisposeCardTemplates()
@@ -487,7 +535,7 @@ namespace DshGalleryExplorer
 
                 if (item.IsFolder)
                 {
-                    g.DrawImageUnscaled(_badgeFolderBmp, thumbRect.Right - 49, thumbRect.Bottom - 39);
+                    g.DrawImageUnscaled(_badgeFolderBmp, thumbRect.Right - 42, thumbRect.Bottom - 32);
                 }
                 else
                 {

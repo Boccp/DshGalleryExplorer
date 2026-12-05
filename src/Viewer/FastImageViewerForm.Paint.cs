@@ -49,17 +49,17 @@ namespace DshGalleryExplorer
             _toastFont = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold);
 
             _dimBrush = new SolidBrush(Color.FromArgb(120, 0, 0, 0));
-            _selFillBrush = new SolidBrush(Color.FromArgb(12, 0, 229, 255));
-            _bpFillBrush = new SolidBrush(Color.FromArgb(22, 0, 229, 255));
-            _selBorderPen = new Pen(Color.FromArgb(0, 229, 255), 2f);
-            _bpBorderPen = new Pen(Color.FromArgb(0, 229, 255), 2f) { DashPattern = new[] { 4f, 3f } };
-            _handlePen = new Pen(Color.FromArgb(0, 229, 255), 1.5f);
-            _aimPen = new Pen(Color.FromArgb(165, 0, 229, 255), 1f) { DashPattern = new[] { 4f, 4f } };
-            _overlayDarkBg = new SolidBrush(Color.FromArgb(238, 18, 22, 28));
-            _cyanBorderPen = new Pen(Color.FromArgb(0, 229, 255), 1.4f);
-            _magCrossPen = new Pen(Color.FromArgb(200, 0, 229, 255), 1f);
-            _cyanTextBrush = new SolidBrush(Color.FromArgb(0, 229, 255));
-            _grayTextBrush = new SolidBrush(Color.FromArgb(170, 175, 185));
+            _selFillBrush = new SolidBrush(Color.FromArgb(14, 56, 189, 248));
+            _bpFillBrush = new SolidBrush(Color.FromArgb(22, 56, 189, 248));
+            _selBorderPen = new Pen(Color.FromArgb(56, 189, 248), 1.8f);
+            _bpBorderPen = new Pen(Color.FromArgb(56, 189, 248), 1.8f) { DashPattern = new[] { 4f, 3f } };
+            _handlePen = new Pen(Color.FromArgb(56, 189, 248), 1.5f);
+            _aimPen = new Pen(Color.FromArgb(145, 56, 189, 248), 1f) { DashPattern = new[] { 4f, 4f } };
+            _overlayDarkBg = new SolidBrush(Color.FromArgb(242, 16, 20, 28));
+            _cyanBorderPen = new Pen(Color.FromArgb(56, 255, 255, 255), 1.1f);
+            _magCrossPen = new Pen(Color.FromArgb(165, 56, 189, 248), 1f);
+            _cyanTextBrush = new SolidBrush(Color.FromArgb(226, 232, 242));
+            _grayTextBrush = new SolidBrush(Color.FromArgb(152, 162, 178));
             _ellipsisNoWrap = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
         }
 
@@ -211,8 +211,7 @@ namespace DshGalleryExplorer
                     float tagY = sel.Top - tagH - 6f;
                     if (tagY < 48f) tagY = sel.Top + 6f;
 
-                    g.FillRectangle(_overlayDarkBg, tagX, tagY, tagW, tagH);
-                    g.DrawRectangle(_cyanBorderPen, tagX, tagY, tagW, tagH);
+                    DrawViewerRoundedBox(g, new RectangleF(tagX, tagY, tagW, tagH), 4f);
                     g.DrawString(sizeText, _tagFont, Brushes.White, tagX + 6f, tagY + 3f);
                 }
 
@@ -226,18 +225,17 @@ namespace DshGalleryExplorer
 
             if (_savedPreviewThumb != null)
             {
-                int cardW = 360;
-                int cardH = 66;
+                int cardW = 352;
+                int cardH = 64;
                 int cardX = ClientSize.Width - cardW - 18;
                 int cardY = ClientSize.Height - cardH - 18;
                 _savedPreviewCardBounds = new Rectangle(cardX, cardY, cardW, cardH);
 
-                g.FillRectangle(_overlayDarkBg, _savedPreviewCardBounds);
-                g.DrawRectangle(_cyanBorderPen, _savedPreviewCardBounds);
-                g.DrawImage(_savedPreviewThumb, cardX + 8, cardY + 7, 92, 52);
-                g.DrawString("已保存截图（点击在文件夹中显示）", _cardTitleFont, _cyanTextBrush, cardX + 108, cardY + 8);
-                g.DrawString(_savedPreviewFileName, _cardSubFont, Brushes.White, new RectangleF(cardX + 108, cardY + 28, cardW - 116, 18), _ellipsisNoWrap);
-                g.DrawString(_savedPreviewFullPath, _cardSubFont, _grayTextBrush, new RectangleF(cardX + 108, cardY + 45, cardW - 116, 18), _ellipsisNoWrap);
+                DrawViewerRoundedBox(g, new RectangleF(cardX, cardY, cardW, cardH), 8f);
+                g.DrawImage(_savedPreviewThumb, cardX + 6, cardY + 6, 90, 52);
+                g.DrawString("已保存截图", _cardTitleFont, _cyanTextBrush, cardX + 106, cardY + 8);
+                g.DrawString(_savedPreviewFileName, _cardSubFont, Brushes.White, new RectangleF(cardX + 106, cardY + 27, cardW - 114, 18), _ellipsisNoWrap);
+                g.DrawString(_savedPreviewFullPath, _cardSubFont, _grayTextBrush, new RectangleF(cardX + 106, cardY + 44, cardW - 114, 18), _ellipsisNoWrap);
             }
             else
             {
@@ -251,9 +249,23 @@ namespace DshGalleryExplorer
                 float th = ts.Height + 14f;
                 float tx = (ClientSize.Width - tw) * 0.5f;
                 float ty = ClientSize.Height - th - 26f;
-                g.FillRectangle(_overlayDarkBg, tx, ty, tw, th);
-                g.DrawRectangle(_cyanBorderPen, tx, ty, tw, th);
+                DrawViewerRoundedBox(g, new RectangleF(tx, ty, tw, th), 6f);
                 g.DrawString(_toastText, _toastFont, Brushes.White, tx + 14f, ty + 7f);
+            }
+        }
+
+        private void DrawViewerRoundedBox(Graphics g, RectangleF r, float radius)
+        {
+            float d = radius * 2f;
+            using (GraphicsPath gp = new GraphicsPath())
+            {
+                gp.AddArc(r.X, r.Y, d, d, 180f, 90f);
+                gp.AddArc(r.Right - d, r.Y, d, d, 270f, 90f);
+                gp.AddArc(r.Right - d, r.Bottom - d, d, d, 0f, 90f);
+                gp.AddArc(r.X, r.Bottom - d, d, d, 90f, 90f);
+                gp.CloseFigure();
+                g.FillPath(_overlayDarkBg, gp);
+                g.DrawPath(_cyanBorderPen, gp);
             }
         }
 
@@ -276,8 +288,7 @@ namespace DshGalleryExplorer
             if (boxY + magH > ClientSize.Height - 12) boxY = mousePt.Y - magH - 22;
             if (boxY < 48) boxY = 48;
 
-            g.FillRectangle(_overlayDarkBg, boxX, boxY, magW, magH);
-            g.DrawRectangle(_cyanBorderPen, boxX, boxY, magW, magH);
+            DrawViewerRoundedBox(g, new RectangleF(boxX, boxY, magW, magH), 7f);
 
             const int sampleW = 31;
             const int sampleH = 23;

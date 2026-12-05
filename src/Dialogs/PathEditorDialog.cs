@@ -1,95 +1,82 @@
-// 快捷路径 / 归档库路径编辑对话框。
+// 快捷路径 / 归档库路径编辑对话框（支持高分屏 DPI 缩放与暗色悬停态）。
 using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.Collections.Specialized;
-using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.IO;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace DshGalleryExplorer
 {
     internal sealed class PathEditorDialog : Form
     {
-        private TextBox _labelBox;
-        private TextBox _pathBox;
+        private readonly float _dpiScale;
+        private readonly TextBox _labelBox;
+        private readonly TextBox _pathBox;
         public string EditedLabel { get { return _labelBox != null ? _labelBox.Text.Trim() : ""; } }
         public string EditedPath { get { return _pathBox != null ? _pathBox.Text.Trim() : ""; } }
 
+        private int S(int v) { return (int)Math.Round(v * _dpiScale); }
+
         public PathEditorDialog(string title, string currentLabel, string currentPath, bool showLabelField)
         {
+            using (Graphics g = CreateGraphics()) { _dpiScale = Math.Max(1.0f, g.DpiX / 96.0f); }
+
             Text = title;
-            Size = new Size(560, showLabelField ? 235 : 180);
+            AutoScaleMode = AutoScaleMode.None;
+            ClientSize = new Size(S(536), showLabelField ? S(198) : S(136));
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false;
             MinimizeBox = false;
-            BackColor = Color.FromArgb(24, 27, 35);
-            ForeColor = Color.White;
+            BackColor = Color.FromArgb(20, 23, 31);
+            ForeColor = Color.FromArgb(236, 240, 246);
 
-            int y = 16;
+            int padX = S(18);
+            int y = S(16);
             if (showLabelField)
             {
                 Label lblName = new Label
                 {
                     Text = "名称",
-                    Location = new Point(16, y),
+                    Location = new Point(padX, y),
                     AutoSize = true,
-                    Font = new Font("Microsoft YaHei UI", 9.5f)
+                    ForeColor = Color.FromArgb(180, 190, 206),
+                    Font = new Font("Microsoft YaHei UI", 9.2f)
                 };
                 _labelBox = new TextBox
                 {
                     Text = currentLabel ?? "",
-                    Location = new Point(16, y + 24),
-                    Width = 510,
+                    Location = new Point(padX, y + S(24)),
+                    Width = S(500),
                     Font = new Font("Microsoft YaHei UI", 10f),
-                    BackColor = Color.FromArgb(14, 16, 22),
-                    ForeColor = Color.White,
+                    BackColor = Color.FromArgb(13, 16, 22),
+                    ForeColor = Color.FromArgb(241, 245, 249),
                     BorderStyle = BorderStyle.FixedSingle
                 };
                 Controls.Add(lblName);
                 Controls.Add(_labelBox);
-                y += 62;
+                y += S(62);
             }
 
             Label lblPath = new Label
             {
                 Text = "文件夹路径",
-                Location = new Point(16, y),
+                Location = new Point(padX, y),
                 AutoSize = true,
-                Font = new Font("Microsoft YaHei UI", 9.5f)
+                ForeColor = Color.FromArgb(180, 190, 206),
+                Font = new Font("Microsoft YaHei UI", 9.2f)
             };
             _pathBox = new TextBox
             {
                 Text = currentPath ?? "",
-                Location = new Point(16, y + 24),
-                Width = 420,
+                Location = new Point(padX, y + S(24)),
+                Width = S(408),
                 Font = new Font("Microsoft YaHei UI", 10f),
-                BackColor = Color.FromArgb(14, 16, 22),
-                ForeColor = Color.White,
+                BackColor = Color.FromArgb(13, 16, 22),
+                ForeColor = Color.FromArgb(241, 245, 249),
                 BorderStyle = BorderStyle.FixedSingle
             };
 
-            Button btnBrowse = new Button
-            {
-                Text = "浏览...",
-                Location = new Point(442, y + 22),
-                Size = new Size(84, 28),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(42, 48, 62),
-                ForeColor = Color.White,
-                Font = new Font("Microsoft YaHei UI", 9f)
-            };
-            btnBrowse.FlatAppearance.BorderColor = Color.FromArgb(70, 78, 96);
+            Button btnBrowse = BuildDialogButton("浏览...", new Point(padX + S(416), y + S(22)), new Size(S(84), S(28)), false);
             btnBrowse.Click += (s, e) =>
             {
                 using (FolderBrowserDialog fbd = new FolderBrowserDialog())
@@ -104,32 +91,34 @@ namespace DshGalleryExplorer
                 }
             };
 
-            Button btnOk = new Button
-            {
-                Text = "保存",
-                DialogResult = DialogResult.OK,
-                Location = new Point(350, y + 66),
-                Size = new Size(84, 32),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(0, 120, 212),
-                ForeColor = Color.White,
-                Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold)
-            };
-            Button btnCancel = new Button
-            {
-                Text = "取消",
-                DialogResult = DialogResult.Cancel,
-                Location = new Point(442, y + 66),
-                Size = new Size(84, 32),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(45, 50, 62),
-                ForeColor = Color.White,
-                Font = new Font("Microsoft YaHei UI", 9.5f)
-            };
+            Button btnOk = BuildDialogButton("保存", new Point(padX + S(324), y + S(66)), new Size(S(84), S(32)), true);
+            btnOk.DialogResult = DialogResult.OK;
+
+            Button btnCancel = BuildDialogButton("取消", new Point(padX + S(416), y + S(66)), new Size(S(84), S(32)), false);
+            btnCancel.DialogResult = DialogResult.Cancel;
 
             AcceptButton = btnOk;
             CancelButton = btnCancel;
             Controls.AddRange(new Control[] { lblPath, _pathBox, btnBrowse, btnOk, btnCancel });
+        }
+
+        internal static Button BuildDialogButton(string text, Point loc, Size sz, bool primary)
+        {
+            Button b = new Button
+            {
+                Text = text,
+                Location = loc,
+                Size = sz,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = primary ? Color.FromArgb(14, 165, 233) : Color.FromArgb(32, 38, 50),
+                ForeColor = primary ? Color.FromArgb(10, 16, 24) : Color.FromArgb(232, 236, 244),
+                Font = new Font("Microsoft YaHei UI", 9.2f, primary ? FontStyle.Bold : FontStyle.Regular),
+                Cursor = Cursors.Hand
+            };
+            b.FlatAppearance.BorderColor = primary ? Color.FromArgb(56, 189, 248) : Color.FromArgb(54, 64, 82);
+            b.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(56, 189, 248) : Color.FromArgb(44, 52, 68);
+            b.FlatAppearance.MouseDownBackColor = primary ? Color.FromArgb(2, 132, 199) : Color.FromArgb(25, 30, 40);
+            return b;
         }
     }
 }

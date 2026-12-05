@@ -33,26 +33,26 @@ namespace DshGalleryExplorer
                 Padding = new Padding(S(10), S(8), S(10), S(8))
             };
 
-            Button btnBack = CreateNavButton("← 后退", S(74), S(38), (sender, e) => NavigateBack());
-            btnBack.Location = new Point(S(10), S(10));
+            Button btnBack = CreateNavButton("← 后退", S(74), S(36), (sender, e) => NavigateBack());
+            btnBack.Location = new Point(S(10), S(11));
 
-            Button btnForward = CreateNavButton("→ 前进", S(74), S(38), (sender, e) => NavigateForward());
-            btnForward.Location = new Point(S(90), S(10));
+            Button btnForward = CreateNavButton("→ 前进", S(74), S(36), (sender, e) => NavigateForward());
+            btnForward.Location = new Point(S(90), S(11));
 
-            Button btnUp = CreateNavButton("↑ 上级", S(74), S(38), (sender, e) => NavigateUp());
-            btnUp.Location = new Point(S(170), S(10));
+            Button btnUp = CreateNavButton("↑ 上级", S(74), S(36), (sender, e) => NavigateUp());
+            btnUp.Location = new Point(S(170), S(11));
 
-            Button btnRefresh = CreateNavButton("刷新", S(68), S(38), (sender, e) => RefreshCurrentDirectory(_grid.ScrollOffset, _grid.FocusedItem != null ? _grid.FocusedItem.FullPath : null));
-            btnRefresh.Location = new Point(S(250), S(10));
+            Button btnRefresh = CreateNavButton("刷新", S(64), S(36), (sender, e) => RefreshCurrentDirectory(_grid.ScrollOffset, _grid.FocusedItem != null ? _grid.FocusedItem.FullPath : null));
+            btnRefresh.Location = new Point(S(250), S(11));
 
             _addressBox = new TextBox
             {
-                Location = new Point(S(326), S(13)),
-                Width = S(396),
-                Height = S(34),
-                Font = new Font("Microsoft YaHei UI", 10.5f),
-                BackColor = Color.FromArgb(14, 16, 22),
-                ForeColor = Color.White,
+                Location = new Point(S(324), S(14)),
+                Width = S(460),
+                Height = S(32),
+                Font = new Font("Microsoft YaHei UI", 10.2f),
+                BackColor = Color.FromArgb(13, 16, 22),
+                ForeColor = Color.FromArgb(236, 240, 246),
                 BorderStyle = BorderStyle.FixedSingle
             };
             _addressBox.KeyDown += (sender, e) =>
@@ -65,78 +65,83 @@ namespace DshGalleryExplorer
                 }
             };
 
-            _btnSortMode = CreateNavButton("排序: 名称", S(134), S(38), (sender, e) => CycleSortField());
-            _btnSortMode.Location = new Point(S(730), S(10));
+            _btnSortMode = CreateNavButton("排序: 名称", S(136), S(36), (sender, e) => CycleSortField());
+            _btnSortDir = CreateNavButton("升序", S(66), S(36), (sender, e) => ToggleSortDirection());
+            _btnArchiveConfig = CreateNavButton("归档库: " + _archiveRoot, S(174), S(36), (sender, e) => PromptCustomArchiveRoot());
 
-            _btnSortDir = CreateNavButton("升序", S(68), S(38), (sender, e) => ToggleSortDirection());
-            _btnSortDir.Location = new Point(S(870), S(10));
-
-            _btnArchiveConfig = CreateNavButton("归档库: " + _archiveRoot, S(172), S(38), (sender, e) => PromptCustomArchiveRoot());
-            _btnArchiveConfig.Location = new Point(S(944), S(10));
-
-            _legendLabel = new Label
+            Action layoutTopBar = () =>
             {
-                Text = "Ctrl+Q/W/E/R 红/橙/黄/绿标记  ·  Ctrl+T 归档",
-                AutoSize = true,
-                Font = new Font("Microsoft YaHei UI", 9.0f),
-                ForeColor = Color.FromArgb(180, 190, 208),
-                Location = new Point(S(1126), S(18))
-            };
+                int rightPad = S(12);
+                int gap = S(8);
+                int rightGroupW = _btnSortMode.Width + gap + _btnSortDir.Width + gap + _btnArchiveConfig.Width;
+                int minAddrW = S(150);
+                int leftEnd = btnRefresh.Right + S(10);
+                int rightStart = Math.Max(leftEnd + minAddrW + S(10), topBar.ClientSize.Width - rightPad - rightGroupW);
 
-            topBar.Controls.AddRange(new Control[] { btnBack, btnForward, btnUp, btnRefresh, _addressBox, _btnSortMode, _btnSortDir, _btnArchiveConfig, _legendLabel });
+                _addressBox.Width = Math.Max(minAddrW, rightStart - leftEnd - S(10));
+                _btnSortMode.Location = new Point(rightStart, S(11));
+                _btnSortDir.Location = new Point(_btnSortMode.Right + gap, S(11));
+                _btnArchiveConfig.Location = new Point(_btnSortDir.Right + gap, S(11));
+            };
+            topBar.Resize += (sender, e) => layoutTopBar();
+
+            topBar.Controls.AddRange(new Control[] { btnBack, btnForward, btnUp, btnRefresh, _addressBox, _btnSortMode, _btnSortDir, _btnArchiveConfig });
+            layoutTopBar();
 
             // Bottom Status & Zoom Bar
             Panel bottomBar = new Panel
             {
                 Dock = DockStyle.Bottom,
-                Height = S(46),
-                BackColor = Color.FromArgb(24, 27, 35)
+                Height = S(42),
+                BackColor = Color.FromArgb(20, 23, 31)
             };
 
             _statusLabel = new Label
             {
-                Location = new Point(S(14), S(12)),
+                Location = new Point(S(14), S(11)),
                 AutoSize = true,
-                Font = new Font("Microsoft YaHei UI", 9.8f),
-                ForeColor = Color.FromArgb(190, 198, 212),
+                Font = new Font("Microsoft YaHei UI", 9.4f),
+                ForeColor = Color.FromArgb(178, 188, 204),
                 Text = "就绪"
             };
 
             int defaultTile = S(260);
-            Button btnZoomOut = CreateNavButton("－ 缩小", S(74), S(32), (sender, e) => { _grid.TileSize -= 32; });
-            btnZoomOut.Anchor = AnchorStyles.Right | AnchorStyles.Top;
-            btnZoomOut.Location = new Point(ClientSize.Width - S(430), S(7));
+            _zoomLabel = new Label
+            {
+                Text = defaultTile + " px",
+                AutoSize = false,
+                Width = S(68),
+                Height = S(24),
+                TextAlign = ContentAlignment.MiddleRight,
+                Font = new Font("Consolas", 9.5f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(196, 206, 222),
+                Anchor = AnchorStyles.Right | AnchorStyles.Top,
+                Location = new Point(ClientSize.Width - S(428), S(9))
+            };
 
-            _zoomSlider = new TrackBar
+            Button btnZoomOut = CreateNavButton("－", S(34), S(28), (sender, e) => { _grid.TileSize -= 32; });
+            btnZoomOut.Anchor = AnchorStyles.Right | AnchorStyles.Top;
+            btnZoomOut.Location = new Point(ClientSize.Width - S(352), S(7));
+
+            _zoomSlider = new DarkZoomSlider
             {
                 Minimum = 96,
                 Maximum = 768,
                 Value = Math.Min(768, defaultTile),
-                TickStyle = TickStyle.None,
-                AutoSize = false,
-                Width = S(220),
-                Height = S(34),
+                Width = S(196),
+                Height = S(28),
                 Anchor = AnchorStyles.Right | AnchorStyles.Top,
-                Location = new Point(ClientSize.Width - S(350), S(6))
+                Location = new Point(ClientSize.Width - S(312), S(7))
             };
 
-            Button btnZoomIn = CreateNavButton("＋ 放大", S(74), S(32), (sender, e) => { _grid.TileSize += 32; });
+            Button btnZoomIn = CreateNavButton("＋", S(34), S(28), (sender, e) => { _grid.TileSize += 32; });
             btnZoomIn.Anchor = AnchorStyles.Right | AnchorStyles.Top;
-            btnZoomIn.Location = new Point(ClientSize.Width - S(124), S(7));
+            btnZoomIn.Location = new Point(ClientSize.Width - S(110), S(7));
 
-            _zoomLabel = new Label
-            {
-                Text = "网格尺寸: " + defaultTile + "px",
-                AutoSize = true,
-                Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(220, 228, 242),
-                Anchor = AnchorStyles.Right | AnchorStyles.Top,
-                Location = new Point(ClientSize.Width - S(580), S(12))
-            };
             _zoomSlider.ValueChanged += (sender, e) =>
             {
                 _grid.TileSize = _zoomSlider.Value;
-                _zoomLabel.Text = "网格尺寸: " + _grid.TileSize + "px";
+                _zoomLabel.Text = _grid.TileSize + " px";
             };
 
             bottomBar.Controls.Add(_statusLabel);
@@ -196,14 +201,43 @@ namespace DshGalleryExplorer
             _sidebarList = new ListBox
             {
                 Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(22, 24, 32),
-                ForeColor = Color.FromArgb(225, 230, 240),
+                BackColor = Color.FromArgb(20, 22, 30),
+                ForeColor = Color.FromArgb(220, 226, 238),
                 BorderStyle = BorderStyle.None,
-                Font = new Font("Microsoft YaHei UI", 10f),
-                ItemHeight = S(34),
+                DrawMode = DrawMode.OwnerDrawFixed,
+                Font = new Font("Microsoft YaHei UI", 9.6f),
+                ItemHeight = S(32),
+                IntegralHeight = false,
                 AllowDrop = true
             };
+            _sidebarList.DrawItem += OnSidebarDrawItem;
             _sidebarList.SelectedIndexChanged += OnSidebarSelectionChanged;
+            _sidebarList.MouseMove += (sender, e) =>
+            {
+                int hit = _sidebarList.IndexFromPoint(e.Location);
+                if (hit >= _sidebarList.Items.Count) hit = -1;
+                if (hit >= 0)
+                {
+                    SidebarShortcutEntry he = _sidebarList.Items[hit] as SidebarShortcutEntry;
+                    if (he != null && he.IsSeparator) hit = -1;
+                }
+                if (hit != _sidebarHoverIndex)
+                {
+                    int prev = _sidebarHoverIndex;
+                    _sidebarHoverIndex = hit;
+                    if (prev >= 0 && prev < _sidebarList.Items.Count) _sidebarList.Invalidate(_sidebarList.GetItemRectangle(prev));
+                    if (hit >= 0 && hit < _sidebarList.Items.Count) _sidebarList.Invalidate(_sidebarList.GetItemRectangle(hit));
+                }
+            };
+            _sidebarList.MouseLeave += (sender, e) =>
+            {
+                if (_sidebarHoverIndex >= 0 && _sidebarHoverIndex < _sidebarList.Items.Count)
+                {
+                    int prev = _sidebarHoverIndex;
+                    _sidebarHoverIndex = -1;
+                    _sidebarList.Invalidate(_sidebarList.GetItemRectangle(prev));
+                }
+            };
             _sidebarList.MouseDown += (sender, e) =>
             {
                 if (e.Button == MouseButtons.Right)
@@ -211,7 +245,8 @@ namespace DshGalleryExplorer
                     int hit = _sidebarList.IndexFromPoint(e.Location);
                     if (hit >= 0 && hit < _sidebarList.Items.Count)
                     {
-                        _sidebarList.SelectedIndex = hit;
+                        SidebarShortcutEntry se = _sidebarList.Items[hit] as SidebarShortcutEntry;
+                        if (se != null && !se.IsSeparator) _sidebarList.SelectedIndex = hit;
                     }
                     if (_sidebarContextMenu != null)
                     {
@@ -275,7 +310,7 @@ namespace DshGalleryExplorer
             _grid.TileSizeChanged += (newSize) =>
             {
                 _zoomSlider.Value = Math.Max(_zoomSlider.Minimum, Math.Min(_zoomSlider.Maximum, newSize));
-                _zoomLabel.Text = "网格尺寸: " + newSize + "px";
+                _zoomLabel.Text = newSize + " px";
             };
 
             _videoHoverDebounceTimer = new System.Windows.Forms.Timer { Interval = 35 };
@@ -328,10 +363,11 @@ namespace DshGalleryExplorer
         {
             _contextMenu = new ContextMenuStrip
             {
-                Font = new Font("Microsoft YaHei UI", 9.8f),
-                BackColor = Color.FromArgb(28, 31, 40),
-                ForeColor = Color.White,
-                ShowImageMargin = false
+                Font = new Font("Microsoft YaHei UI", 9.6f),
+                BackColor = Color.FromArgb(24, 28, 36),
+                ForeColor = Color.FromArgb(234, 238, 245),
+                ShowImageMargin = false,
+                Renderer = CreateDarkMenuRenderer()
             };
 
             _contextMenu.Items.Add("打开 (Enter)", null, (s, e) =>
@@ -446,6 +482,11 @@ namespace DshGalleryExplorer
             _contextMenu.Show(screenPt);
         }
 
+        private static ToolStripProfessionalRenderer CreateDarkMenuRenderer()
+        {
+            return new ToolStripProfessionalRenderer(new DarkMenuColorTable());
+        }
+
         private static Button CreateNavButton(string text, int width, int height, EventHandler onClick)
         {
             Button b = new Button
@@ -454,13 +495,117 @@ namespace DshGalleryExplorer
                 Width = width,
                 Height = height,
                 FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(35, 39, 50),
-                ForeColor = Color.White,
-                Font = new Font("Microsoft YaHei UI", 9.2f)
+                BackColor = Color.FromArgb(31, 36, 47),
+                ForeColor = Color.FromArgb(236, 240, 246),
+                Font = new Font("Microsoft YaHei UI", 9.1f),
+                Cursor = Cursors.Hand
             };
-            b.FlatAppearance.BorderColor = Color.FromArgb(58, 64, 80);
+            b.FlatAppearance.BorderColor = Color.FromArgb(48, 56, 72);
+            b.FlatAppearance.MouseOverBackColor = Color.FromArgb(42, 49, 64);
+            b.FlatAppearance.MouseDownBackColor = Color.FromArgb(24, 28, 38);
             b.Click += onClick;
             return b;
+        }
+
+        private void OnSidebarDrawItem(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= _sidebarList.Items.Count) return;
+            Graphics g = e.Graphics;
+            Rectangle r = e.Bounds;
+            using (SolidBrush clearBrush = new SolidBrush(_sidebarList.BackColor))
+            {
+                g.FillRectangle(clearBrush, r);
+            }
+
+            SidebarShortcutEntry entry = _sidebarList.Items[e.Index] as SidebarShortcutEntry;
+            if (entry == null) return;
+
+            if (entry.IsSeparator)
+            {
+                int midY = r.Top + r.Height / 2;
+                using (Pen sepPen = new Pen(Color.FromArgb(40, 46, 60), 1f))
+                {
+                    g.DrawLine(sepPen, r.Left + S(8), midY, r.Right - S(8), midY);
+                }
+                return;
+            }
+
+            bool isSelected = (e.State & DrawItemState.Selected) != 0;
+            bool isHover = (e.Index == _sidebarHoverIndex);
+
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            Rectangle pill = new Rectangle(r.Left + S(2), r.Top + S(2), r.Width - S(4), r.Height - S(4));
+            if (isSelected)
+            {
+                using (SolidBrush selFill = new SolidBrush(Color.FromArgb(34, 46, 66)))
+                using (SolidBrush accentBar = new SolidBrush(Color.FromArgb(56, 189, 248)))
+                using (GraphicsPath gp = BuildSidebarRoundRect(pill, S(5)))
+                {
+                    g.FillPath(selFill, gp);
+                    g.FillRectangle(accentBar, pill.X + S(2), pill.Y + S(5), S(3), Math.Max(4, pill.Height - S(10)));
+                }
+            }
+            else if (isHover)
+            {
+                using (SolidBrush hovFill = new SolidBrush(Color.FromArgb(29, 34, 45)))
+                using (GraphicsPath gp = BuildSidebarRoundRect(pill, S(5)))
+                {
+                    g.FillPath(hovFill, gp);
+                }
+            }
+
+            int textX = pill.X + S(12);
+            if (!string.IsNullOrEmpty(entry.TagFilterKey))
+            {
+                Color dotColor = Color.FromArgb(148, 163, 184);
+                foreach (TagSpec ts in ORDERED_TAGS)
+                {
+                    if (string.Equals(ts.Key, entry.TagFilterKey, StringComparison.OrdinalIgnoreCase))
+                    {
+                        dotColor = ts.Color;
+                        break;
+                    }
+                }
+                int dotSize = S(8);
+                int dotY = r.Top + (r.Height - dotSize) / 2;
+                if (entry.TagFilterKey == "ALL")
+                {
+                    using (Pen ringPen = new Pen(dotColor, 1.6f))
+                    {
+                        g.DrawEllipse(ringPen, textX, dotY, dotSize, dotSize);
+                    }
+                }
+                else
+                {
+                    using (SolidBrush dotBrush = new SolidBrush(dotColor))
+                    {
+                        g.FillEllipse(dotBrush, textX, dotY, dotSize, dotSize);
+                    }
+                }
+                textX += dotSize + S(8);
+            }
+
+            Color fg = isSelected ? Color.FromArgb(245, 248, 252) : Color.FromArgb(210, 218, 232);
+            Rectangle textRect = new Rectangle(textX, r.Top, Math.Max(10, pill.Right - textX - S(6)), r.Height);
+            TextRenderer.DrawText(
+                g,
+                entry.Label ?? "",
+                _sidebarList.Font,
+                textRect,
+                fg,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+
+        private static GraphicsPath BuildSidebarRoundRect(Rectangle r, int radius)
+        {
+            GraphicsPath gp = new GraphicsPath();
+            int d = Math.Max(2, radius * 2);
+            gp.AddArc(r.X, r.Y, d, d, 180, 90);
+            gp.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            gp.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            gp.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            gp.CloseFigure();
+            return gp;
         }
 
         private void OnSelectionChanged()
@@ -520,6 +665,138 @@ namespace DshGalleryExplorer
             else
             {
                 _statusLabel.Text = string.Format("已选 {0} 项  ·  共 {1} 项", sel.Count, _grid.Items.Count);
+            }
+        }
+    }
+
+    internal sealed class DarkMenuColorTable : ProfessionalColorTable
+    {
+        public override Color ToolStripDropDownBackground { get { return Color.FromArgb(24, 28, 36); } }
+        public override Color MenuBorder { get { return Color.FromArgb(48, 56, 72); } }
+        public override Color MenuItemBorder { get { return Color.FromArgb(62, 74, 96); } }
+        public override Color MenuItemSelected { get { return Color.FromArgb(38, 46, 62); } }
+        public override Color MenuItemSelectedGradientBegin { get { return Color.FromArgb(38, 46, 62); } }
+        public override Color MenuItemSelectedGradientEnd { get { return Color.FromArgb(38, 46, 62); } }
+        public override Color MenuItemPressedGradientBegin { get { return Color.FromArgb(30, 36, 48); } }
+        public override Color MenuItemPressedGradientEnd { get { return Color.FromArgb(30, 36, 48); } }
+        public override Color SeparatorDark { get { return Color.FromArgb(42, 49, 64); } }
+        public override Color SeparatorLight { get { return Color.Transparent; } }
+        public override Color CheckBackground { get { return Color.FromArgb(28, 58, 84); } }
+        public override Color CheckSelectedBackground { get { return Color.FromArgb(36, 72, 102); } }
+        public override Color ImageMarginGradientBegin { get { return Color.FromArgb(24, 28, 36); } }
+        public override Color ImageMarginGradientMiddle { get { return Color.FromArgb(24, 28, 36); } }
+        public override Color ImageMarginGradientEnd { get { return Color.FromArgb(24, 28, 36); } }
+    }
+
+    internal sealed class DarkZoomSlider : Control
+    {
+        private int _min = 96;
+        private int _max = 768;
+        private int _val = 260;
+        private bool _dragging = false;
+        private bool _hovered = false;
+
+        public event EventHandler ValueChanged;
+
+        public int Minimum
+        {
+            get { return _min; }
+            set { _min = value; if (_val < _min) Value = _min; Invalidate(); }
+        }
+
+        public int Maximum
+        {
+            get { return _max; }
+            set { _max = Math.Max(_min + 1, value); if (_val > _max) Value = _max; Invalidate(); }
+        }
+
+        public int Value
+        {
+            get { return _val; }
+            set
+            {
+                int c = Math.Max(_min, Math.Min(_max, value));
+                if (_val != c)
+                {
+                    _val = c;
+                    Invalidate();
+                    if (ValueChanged != null) ValueChanged(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        public DarkZoomSlider()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            Cursor = Cursors.Hand;
+            TabStop = false;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Parent != null ? Parent.BackColor : Color.FromArgb(20, 23, 31));
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            int pad = 8;
+            int trackW = Math.Max(10, Width - pad * 2);
+            int cy = Height / 2;
+            float t = (float)(_val - _min) / Math.Max(1, _max - _min);
+            int fillW = (int)Math.Round(t * trackW);
+            int thumbX = pad + fillW;
+
+            using (SolidBrush trackBg = new SolidBrush(Color.FromArgb(42, 49, 64)))
+            using (SolidBrush fillBg = new SolidBrush(Color.FromArgb(14, 165, 233)))
+            {
+                g.FillRectangle(trackBg, pad, cy - 2, trackW, 4);
+                if (fillW > 0) g.FillRectangle(fillBg, pad, cy - 2, fillW, 4);
+            }
+
+            int r = (_dragging || _hovered) ? 6 : 5;
+            using (SolidBrush thumbFill = new SolidBrush(Color.FromArgb(241, 245, 249)))
+            using (Pen thumbRing = new Pen(Color.FromArgb(56, 189, 248), 1.8f))
+            {
+                g.FillEllipse(thumbFill, thumbX - r, cy - r, r * 2, r * 2);
+                g.DrawEllipse(thumbRing, thumbX - r, cy - r, r * 2, r * 2);
+            }
+        }
+
+        private void UpdateFromMouse(int x)
+        {
+            int pad = 8;
+            int trackW = Math.Max(1, Width - pad * 2);
+            double ratio = (double)(x - pad) / trackW;
+            if (ratio < 0.0) ratio = 0.0;
+            if (ratio > 1.0) ratio = 1.0;
+            Value = _min + (int)Math.Round(ratio * (_max - _min));
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hovered = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hovered = false; Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left)
+            {
+                _dragging = true;
+                Capture = true;
+                UpdateFromMouse(e.X);
+                Invalidate();
+            }
+        }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (_dragging) UpdateFromMouse(e.X);
+        }
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (_dragging)
+            {
+                _dragging = false;
+                Capture = false;
+                Invalidate();
             }
         }
     }

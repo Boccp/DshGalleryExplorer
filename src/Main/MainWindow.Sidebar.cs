@@ -99,12 +99,12 @@ namespace DshGalleryExplorer
                 {
                     _sidebarList.Items.Add(sc);
                 }
-                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "──────────────", IsSeparator = true });
-                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "筛选：红标记", TagFilterKey = "red" });
-                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "筛选：橙标记", TagFilterKey = "orange" });
-                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "筛选：黄标记", TagFilterKey = "yellow" });
-                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "筛选：绿标记", TagFilterKey = "green" });
-                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "全部已标记项", TagFilterKey = "ALL" });
+                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "", IsSeparator = true });
+                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "红标记", TagFilterKey = "red" });
+                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "橙标记", TagFilterKey = "orange" });
+                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "黄标记", TagFilterKey = "yellow" });
+                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "绿标记", TagFilterKey = "green" });
+                _sidebarList.Items.Add(new SidebarShortcutEntry { Label = "全部已标记", TagFilterKey = "ALL" });
             }
             finally
             {
@@ -118,9 +118,10 @@ namespace DshGalleryExplorer
             _sidebarContextMenu = new ContextMenuStrip
             {
                 Font = new Font("Microsoft YaHei UI", 9.5f),
-                BackColor = Color.FromArgb(28, 31, 40),
-                ForeColor = Color.White,
-                ShowImageMargin = false
+                BackColor = Color.FromArgb(24, 28, 36),
+                ForeColor = Color.FromArgb(234, 238, 245),
+                ShowImageMargin = false,
+                Renderer = CreateDarkMenuRenderer()
             };
             _sidebarContextMenu.Items.Add("添加当前目录", null, (s, e) =>
             {
@@ -289,7 +290,15 @@ namespace DshGalleryExplorer
         {
             if (_suppressSidebarChange) return;
             SidebarShortcutEntry entry = _sidebarList.SelectedItem as SidebarShortcutEntry;
-            if (entry == null || entry.IsSeparator) return;
+            if (entry == null) return;
+            if (entry.IsSeparator)
+            {
+                _suppressSidebarChange = true;
+                try { _sidebarList.SelectedIndex = _lastValidSidebarIndex; }
+                finally { _suppressSidebarChange = false; }
+                return;
+            }
+            _lastValidSidebarIndex = _sidebarList.SelectedIndex;
 
             if (!string.IsNullOrEmpty(entry.TagFilterKey))
             {
