@@ -232,7 +232,7 @@ namespace DshGalleryExplorer
             RecalculateLayout();
             _scrollOffset = restoreScrollOffset;
             ClampScroll();
-            if (restoreScrollOffset == 0 && _focusedIndex > 0)
+            if ((restoreScrollOffset == 0 && _focusedIndex > 0) || (!string.IsNullOrEmpty(restoreSelectedPath) && _focusedIndex >= 0))
             {
                 EnsureIndexVisible(_focusedIndex);
             }
@@ -241,6 +241,26 @@ namespace DshGalleryExplorer
 
             TrimThumbnailCacheIfNeeded(_items);
             StartEagerDirectoryPreload(_items);
+        }
+
+        public bool SelectAndRevealPath(string fullPath)
+        {
+            if (string.IsNullOrEmpty(fullPath) || _items == null || _items.Count == 0) return false;
+            int found = -1;
+            for (int i = 0; i < _items.Count; i++)
+            {
+                if (_items[i] != null && string.Equals(_items[i].FullPath, fullPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    found = i;
+                    break;
+                }
+            }
+            if (found < 0) return false;
+            SelectSingleOnly(found);
+            EnsureIndexVisible(found);
+            MaybeScheduleScrollPreload();
+            Invalidate();
+            return true;
         }
 
         public void ReSortInPlace(Comparison<EntryItem> comparison)

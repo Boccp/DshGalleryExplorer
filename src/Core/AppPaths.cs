@@ -99,6 +99,7 @@ namespace DshGalleryExplorer
         public static string ArchiveRootConfigPath { get { return Path.Combine(CacheRoot, "_dsh_archive_root.txt"); } }
         public static string ClarityCachePath { get { return Path.Combine(CacheRoot, "_dsh_clarity_cache_v3.tsv"); } }
         public static string LegacyClarityCacheV2Path { get { return Path.Combine(CacheRoot, "_dsh_clarity_cache_v2.tsv"); } }
+        public static string OpenHistoryPath { get { return Path.Combine(CacheRoot, "_dsh_open_history_v1.tsv"); } }
 
         public static string ResolveDefaultArchiveRoot()
         {

@@ -61,6 +61,10 @@ namespace DshGalleryExplorer
                 string pBlockyJpeg1600 = Path.Combine(dirClarity, "e_blocky_blur_1600.jpg");
                 string pTextNote = Path.Combine(dirClarity, "0_readme.txt");
                 File.WriteAllText(pTextNote, "non-image file", Encoding.UTF8);
+                string pDirAFile1 = Path.Combine(dirA, "sample_1.txt");
+                string pDirAFile2 = Path.Combine(dirA, "sample_2.txt");
+                File.WriteAllText(pDirAFile1, "a1", Encoding.UTF8);
+                File.WriteAllText(pDirAFile2, "a2", Encoding.UTF8);
 
                 using (Bitmap bmp1600 = RenderSyntheticIllustration(1600, 1200))
                 {
@@ -165,11 +169,78 @@ namespace DshGalleryExplorer
                     if (ascNames.Count != 8) return 44;
                     if (ascNames[7] != "0_readme.txt") return 45;
                     if (ascNames[6] != "a_native_1600.png") return 46;
+
+                    // 3c. 验证左下角三组快捷记忆列表：
+                    // 规则 1：纯浏览/打开文件夹只入账第 3 组时间轴，绝不统计到第 1 组「打开过文件的文件夹」或第 2 组「历史打开过的文件」
+                    if (w1.OpenHistoryForTest.GetFileFoldersSnapshot().Count != 0) return 60;
+                    if (w1.OpenHistoryForTest.GetRecentFilesSnapshot().Count != 0) return 61;
+                    if (w1.OpenHistoryForTest.GetMergedTimelineSnapshot().Count < 3) return 62;
+
+                    // 规则 2：打开文件后，第 1 组按文件夹严格去重并记录该文件夹最近打开的文件，第 2 组按文件去重
+                    DateTime tBase = DateTime.UtcNow.AddHours(-2);
+                    w1.OpenHistoryForTest.RecordFileOpened(pDirAFile1, tBase.AddSeconds(1));
+                    w1.OpenHistoryForTest.RecordFileOpened(pNative800, tBase.AddSeconds(2));
+                    w1.OpenHistoryForTest.RecordFileOpened(pDirAFile2, tBase.AddSeconds(3));
+                    w1.OpenHistoryForTest.RecordFileOpened(pNative800, tBase.AddSeconds(4));
+
+                    List<OpenHistoryEntry> ffSnap = w1.OpenHistoryForTest.GetFileFoldersSnapshot();
+                    if (ffSnap.Count != 2) return 63; // dirClarity 与 dirA 各仅一条（不重复显示）
+                    if (MainWindow.NormalizeFolderKey(ffSnap[0].FullPath) != MainWindow.NormalizeFolderKey(dirClarity)) return 64;
+                    if (!string.Equals(ffSnap[1].SecondaryPath, Path.GetFullPath(pDirAFile2), StringComparison.OrdinalIgnoreCase)) return 65;
+
+                    List<OpenHistoryEntry> rfSnap = w1.OpenHistoryForTest.GetRecentFilesSnapshot();
+                    if (rfSnap.Count != 3) return 66;
+
+                    // 规则 3：点击第 1 组与第 2 组可快捷跳转并定位聚焦到目标文件，且定位操作本身不污染历史记录
+                    int tlCountBeforeLocate = w1.OpenHistoryForTest.GetMergedTimelineSnapshot().Count;
+                    w1.LocateFromOpenHistory(0, ffSnap[1]); // 跳回 dirA 并聚焦最近打开的 sample_2.txt
+                    if (MainWindow.NormalizeFolderKey(w1.CurrentDirectoryForTest) != MainWindow.NormalizeFolderKey(dirA)) return 67;
+                    if (!string.Equals(w1.FocusedItemPathForTest, Path.GetFullPath(pDirAFile2), StringComparison.OrdinalIgnoreCase)) return 67;
+
+                    w1.LocateFromOpenHistory(1, new OpenHistoryEntry
+                    {
+                        Kind = OpenHistoryKind.File,
+                        FullPath = Path.GetFullPath(pNative1600),
+                        OpenedAtUtc = DateTime.UtcNow
+                    });
+                    if (MainWindow.NormalizeFolderKey(w1.CurrentDirectoryForTest) != MainWindow.NormalizeFolderKey(dirClarity)) return 68;
+                    if (!string.Equals(w1.FocusedItemPathForTest, Path.GetFullPath(pNative1600), StringComparison.OrdinalIgnoreCase)) return 68;
+                    if (w1.OpenHistoryForTest.GetMergedTimelineSnapshot().Count != tlCountBeforeLocate) return 69;
+
+                    // 规则 4：第 3 组统一时间轴独立上限（文件记录 300 条 + 文件夹记录 100 条 = 400 条，按时间轴倒序合并）
+                    DateTime tBulk = DateTime.UtcNow.AddMinutes(-30);
+                    for (int i = 0; i < 325; i++)
+                    {
+                        string fPath = (i % 2 == 0) ? pDirAFile1 : pNative1600;
+                        w1.OpenHistoryForTest.RecordFileOpened(fPath, tBulk.AddSeconds(i * 2), false);
+                    }
+                    for (int i = 0; i < 115; i++)
+                    {
+                        string dPath = (i % 2 == 0) ? dirA : dirB;
+                        w1.OpenHistoryForTest.RecordFolderOpened(dPath, tBulk.AddSeconds(i * 2 + 1), false);
+                    }
+                    w1.OpenHistoryForTest.SaveToDisk();
                 }
 
-                // 新实例（模拟程序完整重启，验证文件夹等效分辨率排序配置与磁盘清晰度缓存恢复）
+                // 新实例（模拟程序完整重启，验证文件夹等效分辨率排序配置、清晰度缓存与三组打开历史持久化恢复）
                 using (MainWindow w2 = new MainWindow(dirB + "\\"))
                 {
+                    int ffCnt, rfCnt, tlTotal, tlFile, tlFolder;
+                    w2.OpenHistoryForTest.GetCounts(out ffCnt, out rfCnt, out tlTotal, out tlFile, out tlFolder);
+                    if (ffCnt != 2) return 70;
+                    if (tlFile != 300 || tlFolder != 100 || tlTotal != 400) return 71;
+
+                    List<OpenHistoryEntry> merged = w2.OpenHistoryForTest.GetMergedTimelineSnapshot();
+                    if (merged.Count != 400) return 72;
+                    int seenFiles = 0, seenFolders = 0;
+                    for (int i = 0; i < merged.Count; i++)
+                    {
+                        if (merged[i].Kind == OpenHistoryKind.File) seenFiles++;
+                        else seenFolders++;
+                        if (i > 0 && merged[i].OpenedAtUtc > merged[i - 1].OpenedAtUtc) return 73;
+                    }
+                    if (seenFiles != 300 || seenFolders != 100) return 74;
+
                     if (!w2.VerifyCurrentSortForTest(MainWindow.SortField.Size, false)) return 21;
                     w2.NavigateTo(dirA, true);
                     if (!w2.VerifyCurrentSortForTest(MainWindow.SortField.ModifiedTime, true)) return 22;
@@ -177,6 +248,7 @@ namespace DshGalleryExplorer
                     if (!w2.VerifyCurrentSortForTest(MainWindow.SortField.EffectiveResolution, false)) return 47;
                 }
                 if (!File.Exists(AppPaths.ClarityCachePath)) return 48;
+                if (!File.Exists(AppPaths.OpenHistoryPath)) return 75;
             }
             finally
             {

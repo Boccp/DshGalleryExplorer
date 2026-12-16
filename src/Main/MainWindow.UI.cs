@@ -291,7 +291,19 @@ namespace DshGalleryExplorer
             BuildSidebarContextMenu();
             RebuildSidebarItems();
 
+            _openHistoryPanel = new OpenHistorySidebarPanel(_openHistory, _dpiScale)
+            {
+                Dock = DockStyle.Bottom
+            };
+            _openHistoryPanel.EntryLocateRequested += LocateFromOpenHistory;
+            _openHistoryPanel.EntryDirectOpenRequested += DirectOpenFromOpenHistory;
+            leftPanel.Resize += (s, e) =>
+            {
+                if (_openHistoryPanel != null) _openHistoryPanel.NotifyParentResized();
+            };
+
             leftPanel.Controls.Add(_sidebarList);
+            leftPanel.Controls.Add(_openHistoryPanel);
             leftPanel.Controls.Add(sidebarHeader);
 
             _grid = new VirtualGridCanvas
@@ -333,6 +345,7 @@ namespace DshGalleryExplorer
             {
                 try
                 {
+                    if (_openHistoryPanel != null) _openHistoryPanel.NotifyParentResized();
                     if (_videoHoverPopup == null)
                     {
                         _videoHoverPopup = new VideoHoverPreviewWindow();
@@ -347,6 +360,7 @@ namespace DshGalleryExplorer
                 {
                     Interlocked.Increment(ref _claritySortGeneration);
                     ImageClarityAnalyzer.FlushCacheToDiskIfDirty();
+                    if (_openHistory != null) _openHistory.SaveToDisk();
                     HideVideoHoverPreview();
                     if (_videoHoverPopup != null) { _videoHoverPopup.Close(); _videoHoverPopup = null; }
                 }

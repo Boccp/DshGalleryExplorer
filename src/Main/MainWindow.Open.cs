@@ -35,6 +35,11 @@ namespace DshGalleryExplorer
             }
             else
             {
+                if (!_suppressOpenHistoryRecord && _openHistory != null && !string.IsNullOrEmpty(item.FullPath))
+                {
+                    _openHistory.RecordFileOpened(item.FullPath);
+                }
+
                 string ext = Path.GetExtension(item.FullPath).ToLowerInvariant();
                 if (Array.IndexOf(IMAGE_EXTS, ext) >= 0)
                 {

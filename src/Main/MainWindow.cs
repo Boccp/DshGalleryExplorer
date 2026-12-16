@@ -89,7 +89,14 @@ namespace DshGalleryExplorer
         private ListBox _sidebarList;
         private int _sidebarHoverIndex = -1;
         private int _lastValidSidebarIndex = -1;
+        private readonly OpenHistoryStore _openHistory = new OpenHistoryStore();
+        private OpenHistorySidebarPanel _openHistoryPanel;
+        private bool _suppressOpenHistoryRecord = false;
         private VirtualGridCanvas _grid;
+
+        internal OpenHistoryStore OpenHistoryForTest { get { return _openHistory; } }
+        internal string CurrentDirectoryForTest { get { return _currentDirectory; } }
+        internal string FocusedItemPathForTest { get { return (_grid != null && _grid.FocusedItem != null) ? _grid.FocusedItem.FullPath : null; } }
         private ContextMenuStrip _contextMenu;
         private FileSystemWatcher _ledgerWatcher;
         private readonly object _ledgerLock = new object();
@@ -127,6 +134,7 @@ namespace DshGalleryExplorer
             LoadFolderSortsFromDisk();
             LoadArchiveRootFromDisk();
             LoadShortcutsFromDisk();
+            _openHistory.LoadFromDisk();
             BuildUI();
             BuildContextMenu();
             UpdateArchiveRootUI();

@@ -51,6 +51,12 @@ namespace DshGalleryExplorer
             _addressBox.Text = _currentDirectory;
             _isInitialized = true;
 
+            if (recordHistory && !_suppressOpenHistoryRecord && _openHistory != null)
+            {
+                _openHistory.RecordFolderOpened(full);
+            }
+            SyncSidebarSelectionForDirectory(full);
+
             RestoreOrDetermineSortForDirectory(_currentDirectory);
 
             int restoreScroll = 0;
@@ -128,6 +134,208 @@ namespace DshGalleryExplorer
                 }
             }
             catch (Exception ex) { Log.Warn(ex, "返回上级目录失败: " + _currentDirectory); }
+        }
+
+        private void SyncSidebarSelectionForDirectory(string fullDir)
+        {
+            if (_sidebarList == null || _suppressSidebarChange) return;
+            string targetKey = NormalizeFolderKey(fullDir);
+            int matchedIdx = -1;
+            for (int i = 0; i < _sidebarList.Items.Count; i++)
+            {
+                SidebarShortcutEntry se = _sidebarList.Items[i] as SidebarShortcutEntry;
+                if (se == null || se.IsSeparator || !string.IsNullOrEmpty(se.TagFilterKey)) continue;
+                if (!string.IsNullOrEmpty(se.TargetPath) &&
+                    string.Equals(NormalizeFolderKey(se.TargetPath), targetKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    matchedIdx = i;
+                    break;
+                }
+            }
+
+            SidebarShortcutEntry curSel = _sidebarList.SelectedItem as SidebarShortcutEntry;
+            if (matchedIdx >= 0 && _sidebarList.SelectedIndex != matchedIdx)
+            {
+                _suppressSidebarChange = true;
+                try
+                {
+                    _sidebarList.SelectedIndex = matchedIdx;
+                    _lastValidSidebarIndex = matchedIdx;
+                }
+                finally { _suppressSidebarChange = false; }
+            }
+            else if (matchedIdx < 0 && curSel != null && !string.IsNullOrEmpty(curSel.TagFilterKey))
+            {
+                _suppressSidebarChange = true;
+                try
+                {
+                    _sidebarList.SelectedIndex = -1;
+                    _lastValidSidebarIndex = -1;
+                }
+                finally { _suppressSidebarChange = false; }
+            }
+        }
+
+        private void NavigateToWithHistorySuppressed(string folderPath, bool recordNavBackStack, int? explicitScrollOffset, string explicitSelectedPath)
+        {
+            bool prev = _suppressOpenHistoryRecord;
+            _suppressOpenHistoryRecord = true;
+            try
+            {
+                NavigateTo(folderPath, recordNavBackStack, explicitScrollOffset, explicitSelectedPath);
+            }
+            finally
+            {
+                _suppressOpenHistoryRecord = prev;
+            }
+        }
+
+        private void LocateExistingFileInGrid(string parentDir, string targetFile)
+        {
+            if (string.IsNullOrEmpty(parentDir) || !Directory.Exists(parentDir)) return;
+            bool alreadyInSameDir = string.IsNullOrEmpty(_activeTagFilter) &&
+                string.Equals(NormalizeFolderKey(_currentDirectory), NormalizeFolderKey(parentDir), StringComparison.OrdinalIgnoreCase);
+
+            if (alreadyInSameDir && _grid != null && _grid.SelectAndRevealPath(targetFile))
+            {
+                _grid.Focus();
+                return;
+            }
+
+            NavigateToWithHistorySuppressed(parentDir, true, 0, targetFile);
+            if (_grid != null)
+            {
+                _grid.SelectAndRevealPath(targetFile);
+                _grid.Focus();
+            }
+        }
+
+        private void ShowLocatedItemHud(string title, string sub, Color accent)
+        {
+            if (_grid == null) return;
+            Point anchor = new Point(48, 76);
+            EntryItem focused = _grid.FocusedItem;
+            if (focused != null && !focused.Bounds.IsEmpty)
+            {
+                int cx = focused.Bounds.X + focused.Bounds.Width / 2;
+                int cy = Math.Max(72, Math.Min(_grid.ClientSize.Height - 24, focused.Bounds.Y - _grid.ScrollOffset + 12));
+                anchor = new Point(cx, cy);
+            }
+            _grid.ShowInstantHud(anchor, title, sub, accent);
+        }
+
+        internal void LocateFromOpenHistory(int groupIndex, OpenHistoryEntry entry)
+        {
+            if (entry == null) return;
+
+            if (groupIndex == 0)
+            {
+                // 组 1：历史打开过文件的文件夹（点击进文件夹并定位到其中最近打开的文件位置）
+                string folder = entry.FullPath;
+                if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+                {
+                    ShowLocatedItemHud("文件夹已不存在", folder ?? "", Color.FromArgb(220, 80, 60));
+                    return;
+                }
+
+                string targetFile = entry.SecondaryPath;
+                if ((string.IsNullOrEmpty(targetFile) || !File.Exists(targetFile)) && _openHistory != null)
+                {
+                    string folderKey = NormalizeFolderKey(folder);
+                    List<OpenHistoryEntry> recents = _openHistory.GetRecentFilesSnapshot();
+                    for (int i = 0; i < recents.Count; i++)
+                    {
+                        string rf = recents[i].FullPath;
+                        if (string.IsNullOrEmpty(rf) || !File.Exists(rf)) continue;
+                        string rParent = "";
+                        try { rParent = Path.GetDirectoryName(rf); } catch { }
+                        if (string.Equals(NormalizeFolderKey(rParent), folderKey, StringComparison.OrdinalIgnoreCase))
+                        {
+                            targetFile = rf;
+                            break;
+                        }
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(targetFile) && File.Exists(targetFile))
+                {
+                    LocateExistingFileInGrid(folder, targetFile);
+                    ShowLocatedItemHud("已定位文件夹最近打开文件", Path.GetFileName(targetFile), Color.FromArgb(14, 165, 233));
+                }
+                else
+                {
+                    NavigateToWithHistorySuppressed(folder, true, null, null);
+                    if (_grid != null) _grid.Focus();
+                    ShowLocatedItemHud("已跳转到文件夹", entry.DisplayName, Color.FromArgb(14, 165, 233));
+                }
+                return;
+            }
+
+            if (groupIndex == 1 || (groupIndex == 2 && entry.Kind == OpenHistoryKind.File))
+            {
+                string targetFile = entry.FullPath;
+                string parentDir = "";
+                try { parentDir = Path.GetDirectoryName(targetFile); } catch { }
+
+                if (!string.IsNullOrEmpty(targetFile) && File.Exists(targetFile))
+                {
+                    LocateExistingFileInGrid(parentDir, targetFile);
+                    ShowLocatedItemHud("已定位文件", Path.GetFileName(targetFile), Color.FromArgb(14, 165, 233));
+                }
+                else if (!string.IsNullOrEmpty(parentDir) && Directory.Exists(parentDir))
+                {
+                    NavigateToWithHistorySuppressed(parentDir, true, null, null);
+                    if (_grid != null) _grid.Focus();
+                    ShowLocatedItemHud("原文件已不存在，已打开所在文件夹", entry.DisplayName, Color.FromArgb(234, 152, 40));
+                }
+                else
+                {
+                    ShowLocatedItemHud("文件及所在文件夹均已不存在", targetFile ?? "", Color.FromArgb(220, 80, 60));
+                }
+                return;
+            }
+
+            if (groupIndex == 2 && entry.Kind == OpenHistoryKind.Folder)
+            {
+                string folder = entry.FullPath;
+                if (!string.IsNullOrEmpty(folder) && Directory.Exists(folder))
+                {
+                    NavigateToWithHistorySuppressed(folder, true, null, null);
+                    if (_grid != null) _grid.Focus();
+                    ShowLocatedItemHud("已跳转到文件夹", entry.DisplayName, Color.FromArgb(14, 165, 233));
+                }
+                else
+                {
+                    ShowLocatedItemHud("文件夹已不存在", folder ?? "", Color.FromArgb(220, 80, 60));
+                }
+            }
+        }
+
+        private void DirectOpenFromOpenHistory(int groupIndex, OpenHistoryEntry entry)
+        {
+            if (entry == null) return;
+            LocateFromOpenHistory(groupIndex, entry);
+
+            if (groupIndex == 2 && entry.Kind == OpenHistoryKind.Folder)
+            {
+                return;
+            }
+
+            string targetFile = (groupIndex == 0) ? entry.SecondaryPath : entry.FullPath;
+            if (groupIndex == 0 && (string.IsNullOrEmpty(targetFile) || !File.Exists(targetFile)) && _grid != null && _grid.FocusedItem != null && !_grid.FocusedItem.IsFolder)
+            {
+                targetFile = _grid.FocusedItem.FullPath;
+            }
+
+            if (!string.IsNullOrEmpty(targetFile) && File.Exists(targetFile))
+            {
+                OnItemOpened(new EntryItem
+                {
+                    FullPath = targetFile,
+                    Name = Path.GetFileName(targetFile),
+                    IsFolder = false
+                });
+            }
         }
 
         public void RefreshCurrentDirectory(int restoreScrollOffset = 0, string restoreSelectedPath = null)

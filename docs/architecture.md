@@ -2,12 +2,12 @@
 
 ## 1. 模块化目录结构
 
-原 `6,800` 行单文件 `dsh-gallery-explorer.cs` 已按单一职责拆分为 `src\` 下 **30 个 C# 源文件**（兼容 Windows 内置 `.NET Framework 4.x` `csc.exe` C# 5 零外部依赖秒级编译）：
+原 `6,800` 行单文件 `dsh-gallery-explorer.cs` 已按单一职责拆分为 `src\` 下 **33 个 C# 源文件**（兼容 Windows 内置 `.NET Framework 4.x` `csc.exe` C# 5 零外部依赖秒级编译）：
 
 ```text
 DshGalleryExplorer/
 ├── build.ps1                          # 一键编译 + --self-test-sort 自动化自检脚本（%TEMP% 隔离运行）
-├── version.txt                        # 语义化版本号 (2.0.6)
+├── version.txt                        # 语义化版本号 (2.0.7)
 ├── tools/
 │   └── RepoSync.ps1                   # 双仓库编译自检、本机部署、代理探测与 GitHub Release 同步脚本
 ├── python/                            # Python 侧 NTFS :files 标签读写 SDK 与纯净度治理工具
@@ -23,7 +23,8 @@ DshGalleryExplorer/
     ├── Program.cs                     # 入口：Per-Monitor V2 DPI、CLI 分发 (--self-test-sort / --bench / --verbose)
     ├── Core/
     │   ├── AppPaths.cs                # 集中路径与外部工具解析（支持 config.ini 与环境变量覆盖）
-    │   └── ImageClarityAnalyzer.cs    # 1:1 像素多尺度等效分辨率评估（抗插值放大、噪底抑制、8×8 块伪影钳制）与缓存
+    │   ├── ImageClarityAnalyzer.cs    # 1:1 像素多尺度等效分辨率评估（抗插值放大、噪底抑制、8×8 块伪影钳制）与缓存
+    │   └── OpenHistoryStore.cs        # 三组打开历史与独立配额时间轴（文件 300 条 + 文件夹 100 条）持久化存储
     ├── Diagnostics/
     │   ├── Log.cs                     # 无锁异步滚动日志（7 天自动保留、重复异常抑制）
     │   └── Perf.cs                    # 零开销高精度计时聚合器（count / avg / p50 / p95 / max）
@@ -41,7 +42,8 @@ DshGalleryExplorer/
     │   ├── MainWindow.Sidebar.cs      # 左侧自定义快捷路径与四色标签筛选入口
     │   ├── MainWindow.Open.cs         # 双击路由：内置看图器 / ScreenboxLite 视频接力 / 系统打开
     │   ├── MainWindow.Keyboard.cs     # 全局快捷键与输入焦点保护
-    │   └── MainWindow.VideoHover.cs   # 网格悬停去抖与视频预览弹窗调度
+    │   ├── MainWindow.VideoHover.cs   # 网格悬停去抖与视频预览弹窗调度
+    │   └── OpenHistorySidebarPanel.cs # 左下角三组自绘可展开快捷记忆面板与右键清理菜单
     ├── Grid/
     │   ├── VirtualGridCanvas.cs       # 4K 双缓冲虚拟网格核心状态、GDI 资源缓存与 Dispose
     │   ├── VirtualGridCanvas.Paint.cs # 32bppPArgb 预渲染卡片模板与 1:1 无缩放极速合成
@@ -77,6 +79,7 @@ DshGalleryExplorer/
    - 集中账本：`%USERPROFILE%\.dsh\gallery_cache\_dsh_tags_ledger.json` 及 `tags_index\{红,橙,黄,绿,全部标记}.{txt,json}`。
 3. **个性化配置与记忆文件**：
    - `_dsh_folder_sorts.json`（各文件夹独立排序记忆）
+   - `_dsh_open_history_v1.tsv`（左下角三组打开历史与时间轴记录）
    - `_dsh_sidebar_shortcuts.json`（左侧快捷栏）
    - `_dsh_archive_root.txt`（`Ctrl+T` 归档根目录）
    - 可选 `config.ini`（支持自定义 `CacheDir`、`DefaultStartDir`、`DefaultArchiveDir`、`ScreenboxPath`、`FfmpegPath`、`LogLevel=Debug`）。

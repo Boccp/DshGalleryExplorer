@@ -41,6 +41,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\RepoSync.ps1 deploy 
 | `Ctrl + Shift + C` | 复制选中项完整路径 |
 | `F2` / `Ctrl + Shift + N` / `Delete` | 重命名 / 新建文件夹 / 删除选中项 |
 | 顶栏「排序」/ 右键菜单 | 按名称（自然数字序）、创建时间、修改时间、大小、等效分辨率或标签颜色升序/降序，按文件夹独立记忆 |
+| 左下角快捷记忆面板 | 三组可展开清单：打开过文件的文件夹（去重）、历史打开过的文件（去重）、历史打开记录（文件 300 条 + 文件夹 100 条时间轴合并）；单击跳转定位到文件位置，双击直接打开 |
 
 ### 2. 四色标记（`Ctrl + Q / W / E / R`）
 
@@ -83,6 +84,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\RepoSync.ps1 deploy 
 - `_dsh_tags_ledger.json`、`tags_index\`：四色标记账本与分色索引
 - `_dsh_folder_sorts.json`：各文件夹排序方式记录
 - `_dsh_clarity_cache_v3.tsv`：图像等效分辨率与相同文件内容指纹缓存
+- `_dsh_open_history_v1.tsv`：左下角三组打开历史与时间轴持久化记录
 - `_dsh_sidebar_shortcuts.json`、`_dsh_archive_root.txt`：侧栏快捷路径与归档根目录配置
 - `logs\gallery-yyyyMMdd.log`：运行日志（保留最近 7 天，加 `--verbose` 或设 `LogLevel=Debug` 输出调试日志）
 - `config.ini`（可选）：
