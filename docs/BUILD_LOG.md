@@ -4,6 +4,23 @@
 
 ---
 
+## v2.0.8 构建与开发记录（2026-12-17）
+
+### 1. 变更摘要
+1. **消除快捷键连发高频无效系统提示音与按住打标闪烁（`src/Main/MainWindow.Keyboard.cs`、`src/Main/MainWindow.UI.cs`、`src/Grid/VirtualGridCanvas.Input.cs`、`src/Viewer/FastImageViewerForm.cs`）**：
+   - 主窗口与内置看图器均拦截 `WM_MENUCHAR`（返回 `MNC_CLOSE`）与非编辑态 `WM_SYSCHAR`，并在全部已处理快捷键上补齐 `e.SuppressKeyPress = true`，根治焦点位于侧边栏 `ListBox`、按钮或无菜单窗体时按住 `Ctrl + Q/W/E/R/T`、`Alt + ←/→`、`Backspace`、`Esc` 等触发 Win32 `DefWindowProc` / 控件 `30 Hz` 高频连续 `MessageBeep` 无效提示音。
+   - 主窗口 `ProcessCmdKey` 在 `TranslateMessage` 之前统一接管 `Ctrl + Q/W/E/R/T` 并过滤硬件按键连发标志（`bit 30`），防止按住热键准备悬停单击卡片期间以 `30 Hz` 反复翻转当前选中项标签与刷写账本。
+2. **视频悬停预览彻底剥离 `MediaElement` 后台 WASAPI 音频会话并修复竞态崩溃（`src/Video/VideoHoverPreviewWindow.cs`、`src/Video/VideoHoverPreviewWindow.Reel.cs`）**：
+   - 存在 `ffmpeg.exe` 时，长短视频统一采用 `ffmpeg -an` 纯无声内存帧流预览（`≤ 8s` 短视频单进程线性提取并按原片时长循环，`> 8s` 视频多段浓缩提取），彻底不再调用 WPF `MediaElement`（`wmp.dll`），确保长时浏览数百个视频期间创建 **0 个 Windows WASAPI 后台音频会话**。
+   - 修复 `HidePreview()` 置空 `_currentVideoPath` 后延迟到达的 `OnMediaOpened` 回调向 `ConcurrentDictionary.TryGetValue` 传入 `null` 导致的未处理 `ArgumentNullException` 闪退（Windows 事件日志 ID 1026）。
+
+### 2. 构建产物与自检结果
+| 产物路径 | 大小 | 编译器 / 警告 (`/warn:4`) | `--self-test-sort` 结果 |
+| :--- | ---: | :--- | :--- |
+| `out\dsh-gallery-explorer.exe` | `237.0 KB` | `csc.exe` C# 5 / `0` 警告 | **PASS (`exit 0`)** |
+
+---
+
 ## v2.0.7 构建与开发记录（2026-12-16）
 
 ### 1. 变更摘要

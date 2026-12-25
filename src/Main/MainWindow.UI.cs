@@ -59,9 +59,17 @@ namespace DshGalleryExplorer
             {
                 if (e.KeyCode == Keys.Enter)
                 {
+                    e.Handled = true;
                     e.SuppressKeyPress = true;
                     string target = _addressBox.Text.Trim();
                     if (Directory.Exists(target)) NavigateTo(target, true);
+                }
+                else if (e.KeyCode == Keys.Escape)
+                {
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    _addressBox.Text = _currentDirectory;
+                    if (_grid != null) _grid.Focus();
                 }
             };
 
@@ -260,6 +268,7 @@ namespace DshGalleryExplorer
                 {
                     RemoveSelectedSidebarShortcut();
                     e.Handled = true;
+                    e.SuppressKeyPress = true;
                 }
             };
             _sidebarList.DragEnter += (sender, e) =>

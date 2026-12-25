@@ -255,7 +255,7 @@ namespace DshGalleryExplorer
 
                 // 0ms Instant Check: If memory cache already holds pre-decoded frozen BitmapSources, play immediately with zero decode!
                 List<System.Windows.Media.Imaging.BitmapSource> memCached;
-                if (_memoryDecodedReelCache.TryGetValue(videoPath, out memCached) && memCached != null && memCached.Count > 30)
+                if (_memoryDecodedReelCache.TryGetValue(videoPath, out memCached) && memCached != null && memCached.Count >= 8)
                 {
                     lock (_framesLock)
                     {
@@ -277,18 +277,13 @@ namespace DshGalleryExplorer
                     }
                     _highFpsImage.Visibility = System.Windows.Visibility.Visible;
                     _mediaElement.Visibility = System.Windows.Visibility.Collapsed;
-                    _timeBadgeText.Text = string.Format("0.0s ({0}帧·120fps)", memCached.Count);
+                    _timeBadgeText.Text = "0.0s (静音胶片)";
                     _cycleClock.Restart();
-                    try
-                    {
-                        _mediaElement.Stop();
-                        _mediaElement.Source = null;
-                    }
-                    catch (Exception ex) { Log.Debug(ex, "停止 MediaElement"); }
+                    StopAndCloseMediaElement();
                 }
                 else
                 {
-                    // Display cover bitmap immediately at 0ms so the user NEVER sees a black screen while MediaElement/FFmpeg initializes!
+                    // Display cover bitmap immediately at 0ms so the user NEVER sees a black screen while preview initializes!
                     System.Windows.Media.Imaging.BitmapImage coverBmi = ConvertGdiBitmapToWpfBitmapImage(fallbackCoverBitmap);
                     if (coverBmi != null)
                     {
@@ -304,26 +299,33 @@ namespace DshGalleryExplorer
                     {
                         _highFpsImage.Source = null;
                         _highFpsImage.Visibility = System.Windows.Visibility.Collapsed;
-                        _mediaElement.Visibility = System.Windows.Visibility.Visible;
+                        _mediaElement.Visibility = System.Windows.Visibility.Hidden;
                     }
 
-                    _timeBadgeText.Text = "极速加载中...";
+                    _timeBadgeText.Text = "加载预览...";
 
                     string ffmpegExe = ResolveFfmpegPath();
                     if (!string.IsNullOrEmpty(ffmpegExe))
                     {
+                        // 有 ffmpeg 时全程走 -an 纯无声内存胶片管线，彻底不触碰 wmp.dll / MediaElement，杜绝后台创建成百上千个 WASAPI 音频会话
+                        StopAndCloseMediaElement();
                         StartImmediateReelOrProbePipeline(videoPath, gen, ffmpegExe);
                     }
-
-                    try
+                    else
                     {
-                        _mediaElement.Stop();
-                        _mediaElement.ScrubbingEnabled = false;
-                        _mediaElement.SpeedRatio = 1.0;
-                        _mediaElement.Source = new Uri(videoPath, UriKind.Absolute);
-                        _mediaElement.Play();
+                        _mediaElement.Visibility = coverBmi != null ? System.Windows.Visibility.Hidden : System.Windows.Visibility.Visible;
+                        try
+                        {
+                            _mediaElement.Stop();
+                            _mediaElement.IsMuted = true;
+                            _mediaElement.Volume = 0.0;
+                            _mediaElement.ScrubbingEnabled = false;
+                            _mediaElement.SpeedRatio = 1.0;
+                            _mediaElement.Source = new Uri(videoPath, UriKind.Absolute);
+                            _mediaElement.Play();
+                        }
+                        catch (Exception ex) { Log.Debug(ex, "启动 MediaElement 预览: " + videoPath); }
                     }
-                    catch (Exception ex) { Log.Debug(ex, "启动 MediaElement 预览: " + videoPath); }
                 }
             }
 
@@ -338,7 +340,7 @@ namespace DshGalleryExplorer
         {
             string diskCachePath = GetReelDiskCachePath(videoPath);
             List<byte[]> diskFrames = TryLoadReelFromDisk(diskCachePath);
-            if (diskFrames == null || diskFrames.Count <= 30) return false;
+            if (diskFrames == null || diskFrames.Count < 8) return false;
 
             // 先快速解码前 24 帧（~10ms），立即推送到屏幕起播
             int starterCount = Math.Min(24, diskFrames.Count);
@@ -358,7 +360,7 @@ namespace DshGalleryExplorer
 
             // 再多核并行解码全量 611 帧（~45ms），写入内存缓存
             List<System.Windows.Media.Imaging.BitmapSource> fullDecoded = DecodeReelParallel(diskFrames);
-            if (fullDecoded.Count > 30)
+            if (fullDecoded.Count > 8)
             {
                 CacheDecodedReelInMemory(videoPath, fullDecoded);
                 if (gen == _streamGeneration)
@@ -397,7 +399,7 @@ namespace DshGalleryExplorer
                                 _mediaReady = true;
                                 _isHighFpsStreamMode = true;
                                 if (pvw > 0 && pvh > 0) ApplyPreviewWindowAspect(pvw, pvh);
-                                try { _mediaElement.Pause(); } catch (Exception ex) { Log.Debug(ex, "暂停 MediaElement"); }
+                                StopAndCloseMediaElement();
                                 _highFpsImage.Visibility = System.Windows.Visibility.Visible;
                                 _mediaElement.Visibility = System.Windows.Visibility.Collapsed;
                                 _cycleClock.Restart();
@@ -408,7 +410,7 @@ namespace DshGalleryExplorer
                         }
                     }
 
-                    // 2. Probe duration & resolution via FFmpeg (~35ms)
+                    // 2. Probe duration & resolution via FFmpeg (~35ms) — 长短视频统一走 -an 纯静音帧流，零系统音频设备占用
                     double dur;
                     int vw, vh;
                     if (!ProbeVideoDurationAndResolutionViaFfmpeg(ffmpegExe, videoPath, out dur, out vw, out vh) || dur <= 0.05)
@@ -417,28 +419,37 @@ namespace DshGalleryExplorer
                     }
                     if (gen != _streamGeneration) return;
 
-                    double idealSpeed = dur / TARGET_PREVIEW_CYCLE_SECONDS;
-                    if (idealSpeed > 4.0)
+                    double cycleSec = dur < TARGET_PREVIEW_CYCLE_SECONDS ? Math.Max(0.8, dur) : TARGET_PREVIEW_CYCLE_SECONDS;
+                    double idealSpeed = dur / cycleSec;
+                    Dispatcher.BeginInvoke(new Action(() =>
                     {
-                        Dispatcher.BeginInvoke(new Action(() =>
-                        {
-                            if (gen != _streamGeneration || !string.Equals(_currentVideoPath, videoPath, StringComparison.OrdinalIgnoreCase))
-                                return;
-                            _durationSeconds = dur;
-                            _currentSpeedRatio = Math.Max(1.0, idealSpeed);
-                            _mediaReady = true;
-                            _isHighFpsStreamMode = true;
-                            if (vw > 0 && vh > 0) ApplyPreviewWindowAspect(vw, vh);
-                            try { _mediaElement.Pause(); } catch (Exception ex) { Log.Debug(ex, "暂停 MediaElement"); }
-                            _cycleClock.Restart();
-                            _fpsWindowStartMs = 0;
-                            _framesPresentedInSec = 0;
-                        }));
-                        StartHighFpsReelStream(videoPath, dur, gen, ffmpegExe);
-                    }
+                        if (gen != _streamGeneration || !string.Equals(_currentVideoPath, videoPath, StringComparison.OrdinalIgnoreCase))
+                            return;
+                        _durationSeconds = dur;
+                        _currentSpeedRatio = Math.Max(1.0, idealSpeed);
+                        _mediaReady = true;
+                        _isHighFpsStreamMode = true;
+                        if (vw > 0 && vh > 0) ApplyPreviewWindowAspect(vw, vh);
+                        StopAndCloseMediaElement();
+                        _cycleClock.Restart();
+                        _fpsWindowStartMs = 0;
+                        _framesPresentedInSec = 0;
+                    }));
+                    StartHighFpsReelStream(videoPath, dur, gen, ffmpegExe);
                 }
                 catch (Exception ex) { Log.Debug(ex, "后台探测与胶片流水线异常: " + videoPath); }
             });
+        }
+
+        private void StopAndCloseMediaElement()
+        {
+            try
+            {
+                _mediaElement.Stop();
+                _mediaElement.Close();
+                _mediaElement.Source = null;
+            }
+            catch (Exception ex) { Log.Debug(ex, "关闭 MediaElement"); }
         }
 
         public void HidePreview()
@@ -452,13 +463,8 @@ namespace DshGalleryExplorer
                 _mediaReady = false;
                 _isHighFpsStreamMode = false;
                 _lastRenderedFrameIdx = -1;
-                try
-                {
-                    _mediaElement.Stop();
-                    _mediaElement.Source = null;
-                    _highFpsImage.Source = null;
-                }
-                catch (Exception ex) { Log.Debug(ex, "隐藏预览清理播放器"); }
+                StopAndCloseMediaElement();
+                try { _highFpsImage.Source = null; } catch { }
             }
             if (IsVisible)
             {
@@ -587,6 +593,13 @@ namespace DshGalleryExplorer
 
         private void OnMediaOpened(object sender, System.Windows.RoutedEventArgs e)
         {
+            string activePath = _currentVideoPath;
+            if (string.IsNullOrEmpty(activePath))
+            {
+                StopAndCloseMediaElement();
+                return;
+            }
+
             double openedDur = _mediaElement.NaturalDuration.HasTimeSpan
                 ? _mediaElement.NaturalDuration.TimeSpan.TotalSeconds
                 : 0.0;
@@ -605,7 +618,7 @@ namespace DshGalleryExplorer
             if (_isHighFpsStreamMode)
             {
                 _mediaReady = true;
-                try { _mediaElement.Pause(); } catch (Exception ex) { Log.Debug(ex, "暂停已接管的 MediaElement"); }
+                StopAndCloseMediaElement();
                 return;
             }
 
@@ -627,13 +640,15 @@ namespace DshGalleryExplorer
             _currentSpeedRatio = Math.Max(1.0, idealSpeed);
 
             string ffmpegExe = ResolveFfmpegPath();
-            if (idealSpeed <= 4.0 || string.IsNullOrEmpty(ffmpegExe))
+            if (string.IsNullOrEmpty(ffmpegExe))
             {
                 _isHighFpsStreamMode = false;
                 _highFpsImage.Visibility = System.Windows.Visibility.Collapsed;
                 _mediaElement.Visibility = System.Windows.Visibility.Visible;
                 try
                 {
+                    _mediaElement.IsMuted = true;
+                    _mediaElement.Volume = 0.0;
                     _mediaElement.ScrubbingEnabled = false;
                     _mediaElement.Position = TimeSpan.Zero;
                     _mediaElement.SpeedRatio = Math.Min(8.0, _currentSpeedRatio);
@@ -644,16 +659,17 @@ namespace DshGalleryExplorer
             else
             {
                 _isHighFpsStreamMode = true;
-                try { _mediaElement.Pause(); } catch (Exception ex) { Log.Debug(ex, "切换高帧率胶片时暂停 MediaElement"); }
-                StartHighFpsReelStream(_currentVideoPath, _durationSeconds, _streamGeneration, ffmpegExe);
+                StopAndCloseMediaElement();
+                StartHighFpsReelStream(activePath, _durationSeconds, _streamGeneration, ffmpegExe);
             }
         }
 
         private void StartHighFpsReelStream(string videoPath, double durationSec, int gen, string ffmpegExe)
         {
+            if (string.IsNullOrEmpty(videoPath)) return;
             // 1. Check instant pre-decoded memory cache
             List<System.Windows.Media.Imaging.BitmapSource> cached;
-            if (_memoryDecodedReelCache.TryGetValue(videoPath, out cached) && cached != null && cached.Count > 30)
+            if (_memoryDecodedReelCache.TryGetValue(videoPath, out cached) && cached != null && cached.Count >= 8)
             {
                 lock (_framesLock)
                 {
@@ -713,7 +729,8 @@ namespace DshGalleryExplorer
                         },
                         out finalDecoded);
 
-                    if (finalRaw != null && finalDecoded != null && finalDecoded.Count > 30 && gen == _streamGeneration)
+                    List<byte[]> memCachedCheck = null;
+                    if (memCachedCheck == null && finalRaw != null && finalDecoded != null && finalDecoded.Count >= 8 && gen == _streamGeneration)
                     {
                         CacheDecodedReelInMemory(videoPath, finalDecoded);
                         lock (_framesLock)
@@ -775,7 +792,10 @@ namespace DshGalleryExplorer
                 if (totalReelFrames > 0)
                 {
                     long elapsedMs = _cycleClock.ElapsedMilliseconds;
-                    long cycleMs = (long)(TARGET_PREVIEW_CYCLE_SECONDS * 1000.0);
+                    double effectiveCycleSec = _durationSeconds < TARGET_PREVIEW_CYCLE_SECONDS
+                        ? Math.Max(0.8, _durationSeconds)
+                        : TARGET_PREVIEW_CYCLE_SECONDS;
+                    long cycleMs = Math.Max(200L, (long)(effectiveCycleSec * 1000.0));
                     double ratio = (elapsedMs % cycleMs) / (double)cycleMs;
                     posSec = ratio * _durationSeconds;
 

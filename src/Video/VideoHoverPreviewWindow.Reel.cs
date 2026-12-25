@@ -29,7 +29,7 @@ namespace DshGalleryExplorer
 
         private static void CacheDecodedReelInMemory(string videoPath, List<BitmapSource> frames)
         {
-            if (string.IsNullOrEmpty(videoPath) || frames == null || frames.Count <= 30) return;
+            if (string.IsNullOrEmpty(videoPath) || frames == null || frames.Count < 8) return;
             if (_memoryDecodedReelCache.TryAdd(videoPath, frames))
             {
                 _memoryReelOrder.Enqueue(videoPath);
@@ -158,7 +158,7 @@ namespace DshGalleryExplorer
                     frames.Add(f);
                     pos += len;
                 }
-                return frames.Count > 30 ? frames : null;
+                return frames.Count >= 8 ? frames : null;
             }
             catch (Exception ex)
             {
@@ -171,7 +171,7 @@ namespace DshGalleryExplorer
         {
             try
             {
-                if (string.IsNullOrEmpty(cacheFile) || frames == null || frames.Count < 30) return;
+                if (string.IsNullOrEmpty(cacheFile) || frames == null || frames.Count < 8) return;
                 string dir = Path.GetDirectoryName(cacheFile);
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
                 string tmp = cacheFile + "." + Thread.CurrentThread.ManagedThreadId + ".tmp";
@@ -231,20 +231,52 @@ namespace DshGalleryExplorer
         internal static List<byte[]> BuildReelOptimized(string ffmpegExe, string videoPath, double durationSec,
             Func<bool> isCancelled, Action<List<BitmapSource>> onDecodedProgress, out List<BitmapSource> finalDecoded)
         {
-            const int tailChunks = 11;
-            const int starterFrames = 17;
-            const int tailFramesPerChunk = 54;
+            // 短视频（<= 8 秒）直接单进程一次顺序提取全片无声预览帧（避免多段重复跨越末尾并消除 wmp.dll 音频会话）
+            if (durationSec <= 8.0)
+            {
+                int shortFrames = Math.Max(12, Math.Min(210, (int)Math.Round(Math.Max(0.4, durationSec) * 28.0)));
+                List<byte[]> parsedShort = ExtractReelChunk(ffmpegExe, videoPath, 0.0, shortFrames, isCancelled, durationSec + 0.5);
+                if (parsedShort == null || parsedShort.Count == 0 || isCancelled())
+                {
+                    finalDecoded = null;
+                    return null;
+                }
+                List<BitmapSource> decShort = new List<BitmapSource>(parsedShort.Count);
+                for (int i = 0; i < parsedShort.Count; i++)
+                {
+                    if (isCancelled()) { finalDecoded = null; return null; }
+                    BitmapImage bmi = DecodeJpegBytesToBitmapImage(parsedShort[i]);
+                    if (bmi != null) decShort.Add(bmi);
+                    if (i == 15 && decShort.Count > 0 && onDecodedProgress != null)
+                    {
+                        onDecodedProgress(new List<BitmapSource>(decShort));
+                    }
+                }
+                if (!isCancelled() && decShort.Count > 0 && onDecodedProgress != null)
+                {
+                    onDecodedProgress(decShort);
+                }
+                finalDecoded = decShort;
+                return parsedShort;
+            }
+
+            int tailChunks = durationSec <= 22.0 ? 3 : 11;
+            int starterFrames = 17;
+            int tailFramesPerChunk = durationSec <= 22.0
+                ? Math.Max(20, Math.Min(54, (int)Math.Round(durationSec * 24.0 / 4.0)))
+                : 54;
             const int workerCount = 4;
             int totalSlots = 1 + tailChunks;
 
             double usableDur = Math.Max(1.0, durationSec * 0.985);
+            double sliceMaxSec = Math.Max(0.5, usableDur / totalSlots);
             List<byte[]>[] rawChunks = new List<byte[]>[totalSlots];
             List<BitmapSource>[] decChunks = new List<BitmapSource>[totalSlots];
 
             Action<int, int, double> runSlot = (int slot, int frameCount, double seekSec) =>
             {
                 if (isCancelled()) return;
-                List<byte[]> parsed = ExtractReelChunk(ffmpegExe, videoPath, seekSec, frameCount, isCancelled);
+                List<byte[]> parsed = ExtractReelChunk(ffmpegExe, videoPath, seekSec, frameCount, isCancelled, sliceMaxSec);
                 if (parsed == null || parsed.Count == 0 || isCancelled()) return;
 
                 List<BitmapSource> dec = new List<BitmapSource>(parsed.Count);
@@ -403,12 +435,15 @@ namespace DshGalleryExplorer
             return finalReel;
         }
 
-        internal static List<byte[]> ExtractReelChunk(string ffmpegExe, string videoPath, double seekSec, int framesPerChunk, Func<bool> isCancelled)
+        internal static List<byte[]> ExtractReelChunk(string ffmpegExe, string videoPath, double seekSec, int framesPerChunk, Func<bool> isCancelled, double maxSliceDurationSec = 0.0)
         {
+            string durLimitArg = maxSliceDurationSec > 0.1
+                ? string.Format(System.Globalization.CultureInfo.InvariantCulture, " -t {0:0.00}", maxSliceDurationSec)
+                : "";
             string args = string.Format(
                 System.Globalization.CultureInfo.InvariantCulture,
-                "-hide_banner -loglevel error -noaccurate_seek -threads 2 -flags2 fast -skip_loop_filter all -ss {0:0.00} -i \"{1}\" -frames:v {2} -an -vf \"scale=540:-2:flags=fast_bilinear\" -pix_fmt yuvj420p -strict -2 -q:v 4 -f mjpeg pipe:1",
-                seekSec, videoPath, framesPerChunk);
+                "-hide_banner -loglevel error -noaccurate_seek -threads 2 -flags2 fast -skip_loop_filter all -ss {0:0.00} -i \"{1}\"{3} -frames:v {2} -an -vf \"scale=540:-2:flags=fast_bilinear\" -pix_fmt yuvj420p -strict -2 -q:v 4 -f mjpeg pipe:1",
+                seekSec, videoPath, framesPerChunk, durLimitArg);
 
             ProcessStartInfo psi = new ProcessStartInfo
             {

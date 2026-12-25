@@ -243,26 +243,46 @@ namespace DshGalleryExplorer
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_MENUCHAR = 0x0120;
+            const int WM_SYSCHAR = 0x0106;
+            if (m.Msg == WM_MENUCHAR)
+            {
+                m.Result = new IntPtr(1 << 16);
+                return;
+            }
+            if (m.Msg == WM_SYSCHAR)
+            {
+                m.Result = IntPtr.Zero;
+                return;
+            }
+            base.WndProc(ref m);
+        }
+
         protected override void OnKeyDown(KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Oemtilde)
             {
                 HandleTildeShortcut();
                 e.Handled = true;
+                e.SuppressKeyPress = true;
                 return;
             }
             if (_isScreenshotModeActive && e.KeyCode == Keys.R)
             {
                 RestoreLastCropSelection();
                 e.Handled = true;
+                e.SuppressKeyPress = true;
                 return;
             }
             if (e.KeyCode == Keys.Escape)
             {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
                 if (_isScreenshotModeActive)
                 {
                     HandleRightClickBackInScreenshotMode();
-                    e.Handled = true;
                     return;
                 }
                 Close();
@@ -270,17 +290,29 @@ namespace DshGalleryExplorer
             }
             if (e.KeyCode == Keys.Back || e.KeyCode == Keys.Space)
             {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
                 if (!_isScreenshotModeActive) Close();
             }
-            else if ((e.KeyCode == Keys.Right || e.KeyCode == Keys.Down) && _currentIndex + 1 < _imageList.Count)
+            else if (e.KeyCode == Keys.Right || e.KeyCode == Keys.Down)
             {
-                _currentIndex++;
-                LoadCurrent();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                if (_currentIndex + 1 < _imageList.Count)
+                {
+                    _currentIndex++;
+                    LoadCurrent();
+                }
             }
-            else if ((e.KeyCode == Keys.Left || e.KeyCode == Keys.Up) && _currentIndex > 0)
+            else if (e.KeyCode == Keys.Left || e.KeyCode == Keys.Up)
             {
-                _currentIndex--;
-                LoadCurrent();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                if (_currentIndex > 0)
+                {
+                    _currentIndex--;
+                    LoadCurrent();
+                }
             }
         }
 

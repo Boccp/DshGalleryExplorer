@@ -523,12 +523,14 @@ namespace DshGalleryExplorer
             {
                 if (NavigateBackRequested != null) NavigateBackRequested();
                 e.Handled = true;
+                e.SuppressKeyPress = true;
                 return;
             }
             if (e.Alt && e.KeyCode == Keys.Right)
             {
                 if (NavigateForwardRequested != null) NavigateForwardRequested();
                 e.Handled = true;
+                e.SuppressKeyPress = true;
                 return;
             }
 
@@ -542,20 +544,23 @@ namespace DshGalleryExplorer
                     {
                         HotkeyActionTriggered(sel, (int)e.KeyCode);
                         Invalidate();
-                        e.Handled = true;
                     }
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
                     return;
                 }
                 if (e.KeyCode == Keys.A)
                 {
                     SelectAll();
                     e.Handled = true;
+                    e.SuppressKeyPress = true;
                     return;
                 }
                 if (e.KeyCode == Keys.I)
                 {
                     InvertSelection();
                     e.Handled = true;
+                    e.SuppressKeyPress = true;
                     return;
                 }
             }
@@ -598,8 +603,9 @@ namespace DshGalleryExplorer
                     if (_focusedIndex >= 0 && _focusedIndex < _items.Count && ItemOpened != null)
                     {
                         ItemOpened(_items[_focusedIndex]);
-                        e.Handled = true;
                     }
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
                     return;
             }
 
@@ -621,6 +627,7 @@ namespace DshGalleryExplorer
                 EnsureIndexVisible(nextIdx);
                 Invalidate();
                 e.Handled = true;
+                e.SuppressKeyPress = true;
             }
         }
     }
